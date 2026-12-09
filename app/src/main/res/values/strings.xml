@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">TV Air Mouse</string>
+    <string name="accessibility_description">Moves an on-screen pointer and performs clicks using your TV remote.</string>
+</resources>
