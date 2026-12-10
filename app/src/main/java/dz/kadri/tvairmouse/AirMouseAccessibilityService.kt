@@ -28,6 +28,7 @@ class AirMouseAccessibilityService : AccessibilityService() {
     private var directionDownAt = 0L
     private var okLongPressTriggered = false
     private var cursorMode = true
+    private var remoteServer: RemoteCommandServer? = null
 
     private val longPressAction = Runnable {
         okLongPressTriggered = true
@@ -41,6 +42,10 @@ class AirMouseAccessibilityService : AccessibilityService() {
         }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createCursor()
+        val pin = getSharedPreferences("remote_bridge", MODE_PRIVATE).getString("pin", "") ?: ""
+        if (pin.isNotBlank()) {
+            remoteServer = RemoteCommandServer(pin) { command -> handleRemoteCommand(command) }.also { it.start() }
+        }
         Log.i(TAG, "Accessibility service connected; cursor mode enabled")
     }
 
@@ -138,6 +143,27 @@ class AirMouseAccessibilityService : AccessibilityService() {
         return false
     }
 
+    private fun handleRemoteCommand(command: String): String {
+        if (command == "PING") return "OK: TV Air Mouse bridge ready"
+        handler.post {
+            when (command) {
+                "TOGGLE_MODE" -> {
+                    cursorMode = !cursorMode
+                    cursorView?.visibility = if (cursorMode) View.VISIBLE else View.INVISIBLE
+                }
+                "UP" -> { if (cursorMode) { cursorY -= 28f * resources.displayMetrics.density; moveCursor() } }
+                "DOWN" -> { if (cursorMode) { cursorY += 28f * resources.displayMetrics.density; moveCursor() } }
+                "LEFT" -> { if (cursorMode) { cursorX -= 28f * resources.displayMetrics.density; moveCursor() } }
+                "RIGHT" -> { if (cursorMode) { cursorX += 28f * resources.displayMetrics.density; moveCursor() } }
+                "OK" -> performPointerGesture(TAP_DURATION_MS)
+                "LONG_OK" -> performPointerGesture(LONG_PRESS_DURATION_MS)
+                "BACK" -> performGlobalAction(GLOBAL_ACTION_BACK)
+                else -> Log.w(TAG, "Unknown phone command: $command")
+            }
+        }
+        return "OK"
+    }
+
     private fun moveCursor() {
         val dm = resources.displayMetrics
         val size = cursorParams.width
@@ -181,6 +207,8 @@ class AirMouseAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        remoteServer?.stop()
+        remoteServer = null
         handler.removeCallbacksAndMessages(null)
         try {
             cursorView?.let { windowManager.removeView(it) }
