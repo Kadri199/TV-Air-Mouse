@@ -8,10 +8,16 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.security.SecureRandom
 
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val prefs = getSharedPreferences("remote_bridge", MODE_PRIVATE)
+        val pairingPin = prefs.getString("pin", null) ?: (100000 + SecureRandom().nextInt(900000)).toString().also {
+            prefs.edit().putString("pin", it).apply()
+        }
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
