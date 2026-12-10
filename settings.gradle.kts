@@ -7,3 +7,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "TVAirMouse"
 include(":app")
+include(":phone-remote")
