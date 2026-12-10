@@ -33,7 +33,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val info = TextView(this).apply {
-            text = "Enable the accessibility service to use the pointer over other TV apps.\n\nAfter enabling it, return here and press Home. Use the D-pad to move and OK to click."
+            text = "Enable the accessibility service to use the pointer over other TV apps.\n\nPhone pairing PIN: $pairingPin\nControl port: 37891\n\nEnter this PIN in TV Air Mouse Remote on your phone. Keep it private."
             textSize = 18f
             setTextColor(0xFFD6DEEA.toInt())
             gravity = Gravity.CENTER
