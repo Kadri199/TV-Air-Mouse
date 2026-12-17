@@ -1,30 +1,19 @@
-# TV Air Mouse
+# TV Air Mouse — TV + Phone Remote
 
-A minimal native Android TV starter project using Kotlin and an AccessibilityService.
+Two Android applications are being developed in this repository:
 
-## Features in this first prototype
-- D-pad moves an on-screen cursor.
-- Held directional keys accelerate movement (subject to the remote's key-repeat behavior).
-- OK/Enter performs an accessibility tap at the cursor.
-- Holding OK performs a long-press gesture.
-- Back, Home, volume and unrelated remote keys are passed through.
+- `:app` — TV receiver / Air Mouse for Android TV.
+- `:phone` — phone remote with touchpad, D-pad, cursor controls and text entry.
 
-## Important limitations
-- Android accessibility gestures are not identical to a hardware mouse. Some apps, protected screens, video players, and DRM interfaces may block or ignore them.
-- A long press is not a guaranteed right-click; the target app decides how it responds.
-- Key filtering and overlay behavior vary by TV manufacturer and Android build. Test on the actual TV.
-- This prototype does not yet include an in-app speed slider, cursor hide/show toggle, or boot auto-start.
+## Current development branch
+`feature/two-app-remote-cast`
 
-## Build
-1. Install Android Studio (free) with Android SDK Platform 35 and JDK 17.
-2. Open this folder in Android Studio and allow Gradle sync.
-3. Build > Build Bundle(s) / APK(s) > Build APK(s).
-4. Install the generated APK on the Android TV.
+## Planned connection
+Both devices use the same local Wi-Fi network. The phone connects to the TV receiver on TCP port 47621. Pairing/authentication and automatic discovery are required before production use.
 
-## Enable
-1. Launch TV Air Mouse.
-2. Choose "Enable Air Mouse".
-3. Find TV Air Mouse in Accessibility settings and enable it.
-4. Return to the home screen. Use the D-pad to move and OK to tap.
+## Important
+The current phone module is an early UI and TCP-client scaffold. It is not yet a finished remote: the TV-side network receiver, secure pairing, reliable D-pad/text injection and media/screen casting still need implementation and device testing. Android does not permit a normal app to silently inject arbitrary keyboard events into other apps; accessibility/IME integration and user-granted permissions are required.
 
-Package: `dz.kadri.tvairmouse`
+## Casting plan
+- DLNA/HTTP media casting can be implemented as a receiver feature.
+- Full phone screen mirroring requires a MediaProjection consent flow and a compatible TV-side streaming receiver; it is a separate milestone from remote control.
