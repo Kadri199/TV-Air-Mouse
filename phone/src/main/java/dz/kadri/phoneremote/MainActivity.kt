@@ -13,7 +13,8 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 import kotlin.concurrent.thread
 
-class MainActivity : Activity() {\n    private lateinit var updater: AppUpdater
+class MainActivity : Activity() {
+    private lateinit var updater: AppUpdater
     private var socket: Socket? = null
     @Volatile private var writer: PrintWriter? = null
     private lateinit var status: TextView
@@ -23,7 +24,8 @@ class MainActivity : Activity() {\n    private lateinit var updater: AppUpdater
     private var moved = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)\n        updater = AppUpdater(this)
+        super.onCreate(savedInstanceState)
+        updater = AppUpdater(this)
         window.statusBarColor = Color.rgb(12, 20, 35)
         window.navigationBarColor = Color.rgb(12, 20, 35)
         val root = LinearLayout(this).apply {
@@ -45,7 +47,8 @@ class MainActivity : Activity() {\n    private lateinit var updater: AppUpdater
         root.addView(pairingCode, LinearLayout.LayoutParams(-1, 54))
         root.addView(button("PAIR WITH TV") { pairWithTv() })
         status = text("Not connected", 13f)
-        root.addView(status)\n        root.addView(button("CHECK FOR UPDATES") { updater.checkForUpdates() })
+        root.addView(status)
+        root.addView(button("CHECK FOR UPDATES") { updater.checkForUpdates() })
 
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
         row.addView(button("◀") { send("DPAD_LEFT") })
