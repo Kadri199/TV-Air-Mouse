@@ -64,23 +64,6 @@ jobs:
             unzip -t "$apk" >/dev/null
           done
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging phone/build/outputs/apk/release/phone-release.apk | grep -F "package: name='dz.kadri.phoneremote'"
-      - name: Install and launch phone APK on Android 13 emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 33
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          cores: 4
-          emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
-          disable-animations: true
-          script: |
-            adb wait-for-device
-            adb shell getprop sys.boot_completed
-            adb install -r phone/build/outputs/apk/release/phone-release.apk
-            adb shell monkey -p dz.kadri.phoneremote 1
-            adb shell pm path dz.kadri.phoneremote
       - name: Upload both signed APKs
         uses: actions/upload-artifact@v4
         with:
@@ -103,3 +86,31 @@ jobs:
             phone/build/outputs/apk/release/phone-release.apk
           overwrite_files: true
           make_latest: true
+
+  phone-install-test:
+    name: Test phone APK separately (Android 13)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download signed APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: tv-air-mouse-and-phone-signed-apks
+          path: apks
+      - name: Install and launch phone APK on Android 13 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          disable-animations: true
+          script: |
+            adb wait-for-device
+            adb shell getprop sys.boot_completed
+            adb install -r apks/phone/build/outputs/apk/release/phone-release.apk
+            adb shell monkey -p dz.kadri.phoneremote 1
+            adb shell pm path dz.kadri.phoneremote
