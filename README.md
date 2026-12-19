@@ -24,5 +24,17 @@ Phone: Android.
 - Phone app: UI scaffold exists; it currently expects a TV TCP receiver on port 47621, which still needs to be implemented and tested.
 - Screen/camera casting and reverse TV mirroring: not implemented yet. These need a MediaProjection-based streaming pipeline and touch-control bridge; they are not represented as finished features.
 
+## APK signing
+Both applications are configured to use one permanent signing key whenever the four GitHub Actions secrets below are present:
+
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+The keystore must remain private and backed up. Never commit it to this repository. GitHub Actions fails rather than publishing a newly signed APK if the secrets are missing.
+
+The current previously published APKs were CI debug builds signed with the runner's temporary debug key. Moving to the permanent key therefore requires a one-time uninstall/reinstall of those existing installs. After installing the first permanent-key APKs, later builds can update them in place, provided the package IDs remain unchanged and versionCode increases.
+
 ## Build
-GitHub Actions builds both debug APKs. Install the TV APK on the television and the Phone APK on the phone only after the receiver and protocol milestones are complete and tested.
+GitHub Actions builds signed release APKs after the signing secrets are configured. Install the TV APK on the television and the Phone APK on the phone only after the receiver and protocol milestones are complete and tested.
