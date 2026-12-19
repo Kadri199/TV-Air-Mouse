@@ -11,6 +11,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
+      ANDROID_VERSION_NAME: 1.0.${{ github.run_number }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,23 +30,41 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
-      - name: Build both debug APKs
-        run: gradle --no-daemon :app:assembleDebug :phone:assembleDebug
-      - name: Upload both APKs
+      - name: Prepare permanent signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || (echo "Missing ANDROID_KEYSTORE_BASE64 GitHub secret" && exit 1)
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Missing ANDROID_KEYSTORE_PASSWORD GitHub secret" && exit 1)
+          test -n "$ANDROID_KEY_ALIAS" || (echo "Missing ANDROID_KEY_ALIAS GitHub secret" && exit 1)
+          test -n "$ANDROID_KEY_PASSWORD" || (echo "Missing ANDROID_KEY_PASSWORD GitHub secret" && exit 1)
+          KEYSTORE_PATH="$RUNNER_TEMP/tv-air-mouse-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          echo "ANDROID_KEYSTORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+      - name: Build signed release APKs
+        run: gradle --no-daemon :app:assembleRelease :phone:assembleRelease
+      - name: Upload both signed APKs
         uses: actions/upload-artifact@v4
         with:
-          name: tv-air-mouse-and-phone-apks
+          name: tv-air-mouse-and-phone-signed-apks
           path: |
-            app/build/outputs/apk/debug/app-debug.apk
-            phone/build/outputs/apk/debug/phone-debug.apk
+            app/build/outputs/apk/release/app-release.apk
+            phone/build/outputs/apk/release/phone-release.apk
       - name: Publish direct APK downloads
         uses: softprops/action-gh-release@v2
         with:
           tag_name: tv-air-mouse-latest
           name: TV Air Mouse — TV + Phone
-          body: Debug APKs for the TV receiver and phone controller. Casting and reverse mirroring are still under development.
+          body: Signed release APKs. Both apps use the permanent signing certificate; casting and reverse mirroring are still under development.
           files: |
-            app/build/outputs/apk/debug/app-debug.apk
-            phone/build/outputs/apk/debug/phone-debug.apk
+            app/build/outputs/apk/release/app-release.apk
+            phone/build/outputs/apk/release/phone-release.apk
           overwrite_files: true
           make_latest: true
