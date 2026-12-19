@@ -205,7 +205,7 @@ class AirMouseAccessibilityService : AccessibilityService() {
         const val KEY_REMOTE_DEVICE_ID = "remote_device_id"
         const val KEY_CURSOR_ENABLED = "cursor_enabled"
         const val REMOTE_DEVICE_LEARNING = -2
-        const val NO_REMOTE_REGISTERED = -1
+        const val NO_REMOTE_REGISTERED = -3
 
         private const val TAG = "TVAirMouse"
         private const val MOVE_STEP_DP = 9f
