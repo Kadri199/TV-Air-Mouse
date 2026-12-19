@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ClipData
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
@@ -23,9 +24,24 @@ class AppUpdater(private val activity: Activity) {
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) != downloadId) return
+            val query = DownloadManager.Query().setFilterById(downloadId)
+            val cursor = downloads.query(query)
+            val status = try {
+                if (cursor != null && cursor.moveToFirst())
+                    cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                else DownloadManager.STATUS_FAILED
+            } catch (_: Exception) {
+                DownloadManager.STATUS_FAILED
+            } finally {
+                cursor?.close()
+            }
+            if (status != DownloadManager.STATUS_SUCCESSFUL) {
+                Toast.makeText(activity, "APK download did not complete successfully.", Toast.LENGTH_LONG).show()
+                return
+            }
             val uri = downloads.getUriForDownloadedFile(downloadId)
             if (uri == null) {
-                Toast.makeText(activity, "Download failed. Please try again.", Toast.LENGTH_LONG).show()
+                Toast.makeText(activity, "Download finished, but Android did not provide the APK file.", Toast.LENGTH_LONG).show()
                 return
             }
             if (Build.VERSION.SDK_INT >= 26 && !activity.packageManager.canRequestPackageInstalls()) {
@@ -34,13 +50,16 @@ class AppUpdater(private val activity: Activity) {
                     Uri.parse("package:" + activity.packageName)))
                 return
             }
-            val install = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            val install = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                setData(uri)
+                clipData = ClipData.newRawUri("TV Air Mouse update", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            try { activity.startActivity(install) }
-            catch (_: Exception) {
-                Toast.makeText(activity, "Open the downloaded APK from Downloads to install it.", Toast.LENGTH_LONG).show()
+            try {
+                activity.startActivity(install)
+                Toast.makeText(activity, "Android installer opened. Choose Install to finish the update.", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(activity, "Cannot open Android installer: " + e.javaClass.simpleName + ": " + (e.message ?: "unknown error"), Toast.LENGTH_LONG).show()
             }
         }
     }
