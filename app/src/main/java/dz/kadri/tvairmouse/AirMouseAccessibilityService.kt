@@ -303,12 +303,55 @@ class AirMouseAccessibilityService : AccessibilityService() {
         val density = resources.displayMetrics.density
         val x = (cursorX + 4f * density).coerceIn(1f, resources.displayMetrics.widthPixels - 1f)
         val y = (cursorY + 4f * density).coerceIn(1f, resources.displayMetrics.heightPixels - 1f)
+
+        // Prefer a real accessibility click on the item under the pointer.
+        // Some Android TV launchers ignore injected touch gestures.
+        val root = rootInActiveWindow
+        if (root != null) {
+            val target = findClickableNodeAt(root, x.toInt(), y.toInt())
+            if (target != null) {
+                val clicked = target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                Log.i(TAG, "Accessibility node click=$clicked at $x,$y class=${target.className}")
+                if (clicked) return
+            } else {
+                Log.i(TAG, "No clickable accessibility node at $x,$y; trying touch gesture")
+            }
+        } else {
+            Log.w(TAG, "No active accessibility window; trying touch gesture")
+        }
+
         val path = Path().apply { moveTo(x, y); lineTo(x, y) }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, TAP_DURATION_MS))
             .build()
-        val accepted = dispatchGesture(gesture, null, handler)
-        Log.i(TAG, "Single tap dispatched=$accepted at $x,$y")
+        val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) {
+                Log.i(TAG, "Touch click completed at $x,$y")
+            }
+            override fun onCancelled(gestureDescription: GestureDescription?) {
+                Log.w(TAG, "Touch click cancelled at $x,$y")
+            }
+        }, handler)
+        Log.i(TAG, "Touch click accepted=$accepted at $x,$y")
+    }
+
+    private fun findClickableNodeAt(
+        node: AccessibilityNodeInfo,
+        x: Int,
+        y: Int
+    ): AccessibilityNodeInfo? {
+        if (!node.isVisibleToUser || !node.isEnabled) return null
+        val bounds = android.graphics.Rect()
+        node.getBoundsInScreen(bounds)
+        if (!bounds.contains(x, y)) return null
+
+        // Search children first so the most specific control wins.
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            val match = findClickableNodeAt(child, x, y)
+            if (match != null) return match
+        }
+        return if (node.isClickable) node else null
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) { }
