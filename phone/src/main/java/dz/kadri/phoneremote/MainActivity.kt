@@ -44,7 +44,10 @@ class MainActivity : Activity() {
         pairingCode = EditText(this).apply {
             hint = "6-digit code shown on TV"
             setSingleLine(true); inputType = 2; gravity = Gravity.CENTER; textSize = 24f
-            setTextColor(Color.WHITE); setHintTextColor(0xFF9AA9BE.toInt())
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xFF9AA9BE.toInt())
+            setBackgroundColor(0xFF24354D.toInt())
+            setPadding(16, 0, 16, 0)
         }
         root.addView(pairingCode, LinearLayout.LayoutParams(-1, 54))
         root.addView(button("PAIR WITH TV") { pairWithTv() })
