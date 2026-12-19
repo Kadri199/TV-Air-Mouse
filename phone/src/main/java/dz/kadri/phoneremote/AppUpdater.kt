@@ -46,9 +46,14 @@ class AppUpdater(private val activity: Activity) {
     }
 
     init {
+        registerDownloadReceiver()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun registerDownloadReceiver() {
         val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
         if (Build.VERSION.SDK_INT >= 33) activity.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") activity.registerReceiver(receiver, filter)
+        else activity.registerReceiver(receiver, filter)
     }
 
     fun checkForUpdates() {
@@ -64,9 +69,7 @@ class AppUpdater(private val activity: Activity) {
                 connection.disconnect()
                 val remoteCode = Regex("Version code: (\\d+)").find(release.optString("body"))
                     ?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-                val currentCode = if (Build.VERSION.SDK_INT >= 28)
-                    activity.packageManager.getPackageInfo(activity.packageName, 0).longVersionCode
-                else @Suppress("DEPRECATION") activity.packageManager.getPackageInfo(activity.packageName, 0).versionCode.toLong()
+                val currentCode = installedVersionCode()
 
                 val assets = release.getJSONArray("assets")
                 var apkUrl: String? = null
@@ -104,6 +107,10 @@ class AppUpdater(private val activity: Activity) {
             }
         }
     }
+
+    @Suppress("DEPRECATION")
+    private fun installedVersionCode(): Long =
+        activity.packageManager.getPackageInfo(activity.packageName, 0).versionCode.toLong()
 
     fun dispose() {
         try { activity.unregisterReceiver(receiver) } catch (_: Exception) { }
