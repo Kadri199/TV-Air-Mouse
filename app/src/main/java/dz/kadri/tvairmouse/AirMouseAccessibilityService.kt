@@ -15,6 +15,8 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import java.net.ServerSocket
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import kotlin.concurrent.thread
 import android.widget.Toast
 import kotlin.math.max
@@ -33,6 +35,7 @@ class AirMouseAccessibilityService : AccessibilityService() {
     private var okToggled = false
     @Volatile private var serverRunning = false
     private var serverSocket: ServerSocket? = null
+    private var discoverySocket: DatagramSocket? = null
 
     private val moveRunnable = object : Runnable {
         override fun run() {
@@ -183,28 +186,57 @@ class AirMouseAccessibilityService : AccessibilityService() {
     private fun startRemoteServer() {
         if (serverRunning) return
         serverRunning = true
+        thread(name = "TVAirMouseDiscovery") {
+            try {
+                DatagramSocket(DISCOVERY_PORT).use { udp ->
+                    discoverySocket = udp
+                    val buffer = ByteArray(128)
+                    while (serverRunning) {
+                        val packet = DatagramPacket(buffer, buffer.size)
+                        udp.receive(packet)
+                        val expected = prefs().getString(MainActivity.KEY_PAIR_CODE, "") ?: ""
+                        val request = String(packet.data, 0, packet.length).trim()
+                        if (expected.isNotBlank() && request == "DISCOVER $expected") {
+                            val response = "TV_AIR_MOUSE".toByteArray()
+                            udp.send(DatagramPacket(response, response.size, packet.address, packet.port))
+                        }
+                    }
+                }
+            } catch (e: Exception) { if (serverRunning) Log.e(TAG, "Discovery failed", e) }
+        }
         thread(name = "TVAirMouseSocket") {
             try {
                 ServerSocket(PHONE_PORT).use { server ->
                     serverSocket = server
                     while (serverRunning) {
                         val client = server.accept()
-                        thread(name = "TVAirMouseClient") {
-                            client.use { connection ->
-                                try {
-                                    connection.getInputStream().bufferedReader().forEachLine { line ->
-                                        handlePhoneCommand(line.trim())
-                                    }
-                                } catch (e: Exception) {
-                                    Log.w(TAG, "Phone client disconnected", e)
-                                }
-                            }
-                        }
+                        thread(name = "TVAirMouseClient") { handlePairedClient(client) }
                     }
                 }
             } catch (e: Exception) {
                 if (serverRunning) Log.e(TAG, "Phone receiver failed on port $PHONE_PORT", e)
             }
+        }
+    }
+
+    private fun handlePairedClient(client: java.net.Socket) {
+        client.use { connection ->
+            try {
+                connection.soTimeout = 5000
+                val reader = connection.getInputStream().bufferedReader()
+                val output = connection.getOutputStream().bufferedWriter()
+                val supplied = reader.readLine()
+                val expected = prefs().getString(MainActivity.KEY_PAIR_CODE, "") ?: ""
+                if (expected.isBlank() || supplied != "PAIR $expected") {
+                    output.write("REJECTED\\n"); output.flush(); return
+                }
+                output.write("PAIRED\\n"); output.flush()
+                connection.soTimeout = 0
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    handlePhoneCommand(line.trim())
+                }
+            } catch (e: Exception) { Log.w(TAG, "Pairing/client connection ended", e) }
         }
     }
 
@@ -275,7 +307,7 @@ class AirMouseAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         serverRunning = false
-        try { serverSocket?.close() } catch (_: Exception) { }
+        try { serverSocket?.close(); discoverySocket?.close() } catch (_: Exception) { }
         handler.removeCallbacksAndMessages(null)
         try { cursorView?.let { windowManager.removeView(it) } } catch (_: Exception) { }
         cursorView = null
@@ -291,6 +323,7 @@ class AirMouseAccessibilityService : AccessibilityService() {
 
         private const val TAG = "TVAirMouse"
         private const val PHONE_PORT = 47621
+        private const val DISCOVERY_PORT = 47622
         private const val PHONE_MOVE_SCALE = 1.6f
         private const val PHONE_DPAD_STEP_DP = 18f
         private const val MOVE_STEP_DP = 9f
