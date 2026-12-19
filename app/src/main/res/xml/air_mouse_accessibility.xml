@@ -5,4 +5,5 @@
     android:notificationTimeout="50"
     android:canRequestFilterKeyEvents="true"
     android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
     android:accessibilityFlags="flagRequestFilterKeyEvents|flagRetrieveInteractiveWindows" />
