@@ -11,7 +11,8 @@ import android.widget.TextView
 import android.widget.Toast
 import java.security.SecureRandom
 
-class MainActivity : Activity() {\n    private lateinit var updater: AppUpdater
+class MainActivity : Activity() {
+    private lateinit var updater: AppUpdater
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)\n        updater = AppUpdater(this)
         val prefs = getSharedPreferences(AirMouseAccessibilityService.PREFS, MODE_PRIVATE)
@@ -70,8 +71,10 @@ class MainActivity : Activity() {\n    private lateinit var updater: AppUpdater
         layout.addView(pairing)
         layout.addView(info)
         layout.addView(register)
-        layout.addView(enable)\n        val update = Button(this).apply { text = "Check for updates"; textSize = 18f; setOnClickListener { updater.checkForUpdates() } }\n        layout.addView(update)
+        layout.addView(enable)
+        val update = Button(this).apply { text = "Check for updates"; textSize = 18f; setOnClickListener { updater.checkForUpdates() } }\n        layout.addView(update)
         setContentView(layout)
     }
-    override fun onDestroy() { updater.dispose(); super.onDestroy() }\n    companion object { const val KEY_PAIR_CODE = "pair_code" }
+    override fun onDestroy() { updater.dispose(); super.onDestroy() }
+    companion object { const val KEY_PAIR_CODE = "pair_code" }
 }
