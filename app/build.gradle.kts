@@ -17,7 +17,7 @@ android {
     defaultConfig {
         applicationId = "dz.kadri.tvairmouse"
         minSdk = 23
-        targetSdk = 28
+        targetSdk = 33
         versionCode = System.getenv("ANDROID_VERSION_CODE")?.toIntOrNull() ?: 1
         versionName = System.getenv("ANDROID_VERSION_NAME") ?: "1.0"
     }
