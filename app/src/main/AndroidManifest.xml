@@ -9,6 +9,10 @@
         android:label="TV Air Mouse"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
+            android:name=".CastReceiverActivity"
+            android:exported="false"
+            android:screenOrientation="landscape" />
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:screenOrientation="landscape">
