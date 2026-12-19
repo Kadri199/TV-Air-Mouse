@@ -39,6 +39,8 @@ class MainActivity : Activity() {
         }
         root.addView(text("TV REMOTE", 27f))
         root.addView(text("Connect your phone and TV to the same Wi-Fi", 13f))
+        // Keep the updater near the top so it remains visible on short phone screens.
+        root.addView(button("UPDATE PHONE APP") { updater.checkForUpdates() })
         pairingCode = EditText(this).apply {
             hint = "6-digit code shown on TV"
             setSingleLine(true); inputType = 2; gravity = Gravity.CENTER; textSize = 24f
@@ -48,7 +50,6 @@ class MainActivity : Activity() {
         root.addView(button("PAIR WITH TV") { pairWithTv() })
         status = text("Not connected", 13f)
         root.addView(status)
-        root.addView(button("CHECK FOR UPDATES") { updater.checkForUpdates() })
 
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
         row.addView(button("◀") { send("DPAD_LEFT") })
