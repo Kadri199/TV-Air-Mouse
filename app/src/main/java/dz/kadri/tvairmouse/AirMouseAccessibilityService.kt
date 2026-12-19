@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Gravity
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
@@ -21,17 +22,32 @@ class AirMouseAccessibilityService : AccessibilityService() {
     private lateinit var windowManager: WindowManager
     private var cursorView: CursorView? = null
     private lateinit var cursorParams: WindowManager.LayoutParams
-
     private val handler = Handler(Looper.getMainLooper())
+
     private var cursorX = 0f
     private var cursorY = 0f
-    private var directionDownAt = 0L
-    private var okLongPressTriggered = false
-    private var cursorMode = true
+    private var cursorMode = false
+    private var heldDirection = KeyEvent.KEYCODE_UNKNOWN
+    private var okToggled = false
 
-    private val longPressAction = Runnable {
-        okLongPressTriggered = true
-        performPointerGesture(LONG_PRESS_DURATION_MS)
+    private val moveRunnable = object : Runnable {
+        override fun run() {
+            if (!cursorMode || heldDirection == KeyEvent.KEYCODE_UNKNOWN) return
+            val step = MOVE_STEP_DP * resources.displayMetrics.density
+            when (heldDirection) {
+                KeyEvent.KEYCODE_DPAD_UP -> cursorY -= step
+                KeyEvent.KEYCODE_DPAD_DOWN -> cursorY += step
+                KeyEvent.KEYCODE_DPAD_LEFT -> cursorX -= step
+                KeyEvent.KEYCODE_DPAD_RIGHT -> cursorX += step
+            }
+            moveCursor()
+            handler.postDelayed(this, MOVE_INTERVAL_MS)
+        }
+    }
+
+    private val fiveSecondOkRunnable = Runnable {
+        okToggled = true
+        setCursorMode(!cursorMode, "Remote OK held for 5 seconds")
     }
 
     override fun onServiceConnected() {
@@ -41,8 +57,12 @@ class AirMouseAccessibilityService : AccessibilityService() {
         }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createCursor()
-        Log.i(TAG, "Accessibility service connected; cursor mode enabled")
+        cursorMode = prefs().getBoolean(KEY_CURSOR_ENABLED, false)
+        cursorView?.visibility = if (cursorMode) View.VISIBLE else View.INVISIBLE
+        Log.i(TAG, "Accessibility service connected")
     }
+
+    private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
 
     private fun createCursor() {
         if (cursorView != null) return
@@ -50,11 +70,9 @@ class AirMouseAccessibilityService : AccessibilityService() {
         val size = (42 * dm.density).toInt()
         cursorX = dm.widthPixels / 2f
         cursorY = dm.heightPixels / 2f
-
         cursorView = CursorView(this)
         cursorParams = WindowManager.LayoutParams(
-            size,
-            size,
+            size, size,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
@@ -65,9 +83,9 @@ class AirMouseAccessibilityService : AccessibilityService() {
             x = cursorX.toInt()
             y = cursorY.toInt()
         }
-
         try {
             windowManager.addView(cursorView, cursorParams)
+            cursorView?.visibility = View.INVISIBLE
         } catch (e: Exception) {
             Log.e(TAG, "Could not add cursor overlay", e)
             cursorView = null
@@ -75,67 +93,71 @@ class AirMouseAccessibilityService : AccessibilityService() {
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
-        // TV-shaped Channels button toggles pointer control and normal TV navigation.
-        if (event.keyCode == KeyEvent.KEYCODE_TV ||
-            event.keyCode == KeyEvent.KEYCODE_GUIDE ||
-            event.keyCode == KeyEvent.KEYCODE_TV_INPUT
-        ) {
+        if (!isPointerKey(event.keyCode)) return false
+
+        val registeredId = prefs().getInt(KEY_REMOTE_DEVICE_ID, NO_REMOTE_REGISTERED)
+        if (registeredId == REMOTE_DEVICE_LEARNING) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                cursorMode = !cursorMode
-                cursorView?.visibility = if (cursorMode) View.VISIBLE else View.INVISIBLE
-                Toast.makeText(
-                    this,
-                    if (cursorMode) "Cursor mode" else "D-pad mode",
-                    Toast.LENGTH_SHORT
-                ).show()
-                Log.i(TAG, "Input mode changed: " + if (cursorMode) "cursor" else "dpad")
+                prefs().edit().putInt(KEY_REMOTE_DEVICE_ID, event.deviceId).apply()
+                Toast.makeText(this, "TV remote registered", Toast.LENGTH_SHORT).show()
+                Log.i(TAG, "Registered remote input device id=${event.deviceId}")
             }
             return true
         }
 
+        // Only the explicitly registered TV remote can control the pointer.
+        // USB/Bluetooth keyboards and other input devices pass through to Android TV.
+        if (registeredId == NO_REMOTE_REGISTERED || event.deviceId != registeredId) return false
         if (!cursorMode) return false
-        if (cursorView == null) return false
 
         when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP,
-            KeyEvent.KEYCODE_DPAD_DOWN,
-            KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_DPAD_RIGHT -> {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 if (event.action == KeyEvent.ACTION_DOWN) {
-                    if (event.repeatCount == 0) directionDownAt = event.eventTime
-                    val heldMs = (event.eventTime - directionDownAt).coerceAtLeast(0L)
-                    val acceleration = 1f + min(heldMs / 900f, 3.0f)
-                    val step = 11f * resources.displayMetrics.density * acceleration
-                    when (event.keyCode) {
-                        KeyEvent.KEYCODE_DPAD_UP -> cursorY -= step
-                        KeyEvent.KEYCODE_DPAD_DOWN -> cursorY += step
-                        KeyEvent.KEYCODE_DPAD_LEFT -> cursorX -= step
-                        KeyEvent.KEYCODE_DPAD_RIGHT -> cursorX += step
+                    if (event.repeatCount == 0) {
+                        heldDirection = event.keyCode
+                        handler.removeCallbacks(moveRunnable)
+                        moveRunnable.run()
                     }
-                    moveCursor()
+                } else if (event.action == KeyEvent.ACTION_UP && heldDirection == event.keyCode) {
+                    heldDirection = KeyEvent.KEYCODE_UNKNOWN
+                    handler.removeCallbacks(moveRunnable)
                 }
                 return true
             }
 
-            KeyEvent.KEYCODE_DPAD_CENTER,
-            KeyEvent.KEYCODE_ENTER,
-            KeyEvent.KEYCODE_NUMPAD_ENTER,
-            KeyEvent.KEYCODE_BUTTON_A -> {
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
+            KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A -> {
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                    okLongPressTriggered = false
-                    handler.removeCallbacks(longPressAction)
-                    handler.postDelayed(longPressAction, LONG_PRESS_THRESHOLD_MS)
-                    return true
-                }
-                if (event.action == KeyEvent.ACTION_UP) {
-                    handler.removeCallbacks(longPressAction)
-                    if (!okLongPressTriggered) performPointerGesture(TAP_DURATION_MS)
-                    return true
+                    okToggled = false
+                    handler.removeCallbacks(fiveSecondOkRunnable)
+                    handler.postDelayed(fiveSecondOkRunnable, OK_TOGGLE_HOLD_MS)
+                } else if (event.action == KeyEvent.ACTION_UP) {
+                    handler.removeCallbacks(fiveSecondOkRunnable)
+                    if (!okToggled) performPointerTap()
                 }
                 return true
             }
         }
         return false
+    }
+
+    private fun isPointerKey(keyCode: Int): Boolean = when (keyCode) {
+        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
+        KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A -> true
+        else -> false
+    }
+
+    private fun setCursorMode(enabled: Boolean, reason: String) {
+        cursorMode = enabled
+        prefs().edit().putBoolean(KEY_CURSOR_ENABLED, enabled).apply()
+        heldDirection = KeyEvent.KEYCODE_UNKNOWN
+        handler.removeCallbacks(moveRunnable)
+        cursorView?.visibility = if (enabled) View.VISIBLE else View.INVISIBLE
+        Toast.makeText(this, if (enabled) "Air Mouse ON" else "Air Mouse OFF", Toast.LENGTH_SHORT).show()
+        Log.i(TAG, "$reason: cursorMode=$enabled")
     }
 
     private fun moveCursor() {
@@ -152,47 +174,43 @@ class AirMouseAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun performPointerGesture(durationMs: Long) {
+    private fun performPointerTap() {
         val density = resources.displayMetrics.density
-        val tapX = (cursorX + 4f * density).coerceIn(1f, resources.displayMetrics.widthPixels - 1f)
-        val tapY = (cursorY + 4f * density).coerceIn(1f, resources.displayMetrics.heightPixels - 1f)
-        val path = Path().apply {
-            moveTo(tapX, tapY)
-            lineTo(tapX, tapY)
-        }
-        val stroke = GestureDescription.StrokeDescription(path, 0, durationMs)
-        val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
-            override fun onCompleted(gestureDescription: GestureDescription?) {
-                Log.i(TAG, "Pointer gesture completed (${durationMs}ms)")
-            }
-
-            override fun onCancelled(gestureDescription: GestureDescription?) {
-                Log.w(TAG, "Pointer gesture cancelled")
-            }
-        }, handler)
-        Log.i(TAG, "Pointer gesture dispatch accepted=$accepted duration=${durationMs}ms at $tapX,$tapY")
+        val x = (cursorX + 4f * density).coerceIn(1f, resources.displayMetrics.widthPixels - 1f)
+        val y = (cursorY + 4f * density).coerceIn(1f, resources.displayMetrics.heightPixels - 1f)
+        val path = Path().apply { moveTo(x, y); lineTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, TAP_DURATION_MS))
+            .build()
+        val accepted = dispatchGesture(gesture, null, handler)
+        Log.i(TAG, "Single tap dispatched=$accepted at $x,$y")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) { }
 
     override fun onInterrupt() {
-        handler.removeCallbacks(longPressAction)
+        handler.removeCallbacks(moveRunnable)
+        handler.removeCallbacks(fiveSecondOkRunnable)
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        try {
-            cursorView?.let { windowManager.removeView(it) }
-        } catch (_: Exception) { }
+        try { cursorView?.let { windowManager.removeView(it) } } catch (_: Exception) { }
         cursorView = null
         super.onDestroy()
     }
 
     companion object {
+        const val PREFS = "tv_air_mouse"
+        const val KEY_REMOTE_DEVICE_ID = "remote_device_id"
+        const val KEY_CURSOR_ENABLED = "cursor_enabled"
+        const val REMOTE_DEVICE_LEARNING = -2
+        const val NO_REMOTE_REGISTERED = -1
+
         private const val TAG = "TVAirMouse"
-        private const val TAP_DURATION_MS = 120L
-        private const val LONG_PRESS_THRESHOLD_MS = 550L
-        private const val LONG_PRESS_DURATION_MS = 900L
+        private const val MOVE_STEP_DP = 9f
+        private const val MOVE_INTERVAL_MS = 32L
+        private const val OK_TOGGLE_HOLD_MS = 5_000L
+        private const val TAP_DURATION_MS = 100L
     }
 }
