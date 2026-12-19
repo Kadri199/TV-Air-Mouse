@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build TV and Phone APKs
 
 on:
   push:
@@ -14,32 +14,36 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
-
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
-
-      - name: Publish direct APK download
+      - name: Build both debug APKs
+        run: gradle --no-daemon :app:assembleDebug :phone:assembleDebug
+      - name: Upload both APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: tv-air-mouse-and-phone-apks
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            phone/build/outputs/apk/debug/phone-debug.apk
+      - name: Publish direct APK downloads
         uses: softprops/action-gh-release@v2
         with:
           tag_name: tv-air-mouse-latest
-          name: TV Air Mouse - Latest APK
-          body: Latest automatically built debug APK for TV Air Mouse.
-          files: app/build/outputs/apk/debug/app-debug.apk
+          name: TV Air Mouse — TV + Phone
+          body: Debug APKs for the TV receiver and phone controller. Casting and reverse mirroring are still under development.
+          files: |
+            app/build/outputs/apk/debug/app-debug.apk
+            phone/build/outputs/apk/debug/phone-debug.apk
           overwrite_files: true
           make_latest: true
