@@ -14,7 +14,8 @@ import java.security.SecureRandom
 class MainActivity : Activity() {
     private lateinit var updater: AppUpdater
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)\n        updater = AppUpdater(this)
+        super.onCreate(savedInstanceState)
+        updater = AppUpdater(this)
         val prefs = getSharedPreferences(AirMouseAccessibilityService.PREFS, MODE_PRIVATE)
         var code = prefs.getString(KEY_PAIR_CODE, null)
         if (code.isNullOrBlank()) {
@@ -36,14 +37,17 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val pairing = TextView(this).apply {
-            text = "PHONE PAIRING CODE\n$code"
+            text = "PHONE PAIRING CODE
+$code"
             textSize = 30f
             setTextColor(0xFF9DBBEA.toInt())
             gravity = Gravity.CENTER
             setPadding(0, 24, 0, 8)
         }
         val info = TextView(this).apply {
-            text = "Register your TV remote first. Only that remote controls the pointer; connected keyboards continue controlling Android TV normally.\n\nWhen Air Mouse is ON, hold the remote's OK button for 5 seconds to turn it OFF. Hold OK again for 5 seconds to turn it ON. A short OK press clicks once."
+            text = "Register your TV remote first. Only that remote controls the pointer; connected keyboards continue controlling Android TV normally.
+
+When Air Mouse is ON, hold the remote's OK button for 5 seconds to turn it OFF. Hold OK again for 5 seconds to turn it ON. A short OK press clicks once."
             textSize = 17f
             setTextColor(0xFFD6DEEA.toInt())
             gravity = Gravity.CENTER
@@ -72,7 +76,8 @@ class MainActivity : Activity() {
         layout.addView(info)
         layout.addView(register)
         layout.addView(enable)
-        val update = Button(this).apply { text = "Check for updates"; textSize = 18f; setOnClickListener { updater.checkForUpdates() } }\n        layout.addView(update)
+        val update = Button(this).apply { text = "Check for updates"; textSize = 18f; setOnClickListener { updater.checkForUpdates() } }
+        layout.addView(update)
         setContentView(layout)
     }
     override fun onDestroy() { updater.dispose(); super.onDestroy() }
