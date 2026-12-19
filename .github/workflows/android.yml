@@ -68,9 +68,16 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
+          target: google_apis
           arch: x86_64
           profile: pixel_2
+          cores: 4
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          disable-animations: true
           script: |
+            adb wait-for-device
+            adb shell getprop sys.boot_completed
             adb install -r phone/build/outputs/apk/release/phone-release.apk
             adb shell monkey -p dz.kadri.phoneremote 1
             adb shell pm path dz.kadri.phoneremote
