@@ -117,8 +117,9 @@ class MainActivity : Activity() {
         page.addView(spacer(3))
         val controlHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         controlHeader.addView(label("REMOTE CONTROL", 13f, muted, true), LinearParams(0, -2, 1f))
-        modeButton = actionButton("☝ TOUCHPAD", 0xFF14396B.toInt(), 12f) { toggleControlMode() }
-        controlHeader.addView(modeButton, LinearParams(-2, 32))
+        modeButton = actionButton("▦", 0xFF14396B.toInt(), 18f) { toggleControlMode() }
+        modeButton.contentDescription = "Switch between D-pad and touchpad"
+        controlHeader.addView(modeButton, LinearParams(42, 34))
         page.addView(controlHeader)
 
         dpadPanel = LinearLayout(this).apply {
@@ -127,15 +128,15 @@ class MainActivity : Activity() {
             setPadding(0, dp(8), 0, dp(4))
         }
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        top.addView(dpadButton("⌃") { send("DPAD_UP") }, LinearParams(84, 42))
+        top.addView(dpadButton("⌃") { send("DPAD_UP") }, LinearParams(68, 58))
         dpadPanel.addView(top)
         val middle = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        middle.addView(dpadButton("‹") { send("DPAD_LEFT") }, LinearParams(76, 54))
-        middle.addView(dpadButton("OK", true) { send("OK") }, LinearParams(84, 62))
-        middle.addView(dpadButton("›") { send("DPAD_RIGHT") }, LinearParams(92, 76))
+        middle.addView(dpadButton("‹") { send("DPAD_LEFT") }, LinearParams(68, 68))
+        middle.addView(dpadButton("OK", true) { send("OK") }, LinearParams(78, 78))
+        middle.addView(dpadButton("›") { send("DPAD_RIGHT") }, LinearParams(68, 68))
         dpadPanel.addView(middle)
         val bottom = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        bottom.addView(dpadButton("⌄") { send("DPAD_DOWN") }, LinearParams(84, 42))
+        bottom.addView(dpadButton("⌄") { send("DPAD_DOWN") }, LinearParams(68, 58))
         dpadPanel.addView(bottom)
         page.addView(dpadPanel, LinearParams(-1, 0, 1f))
 
@@ -199,7 +200,8 @@ class MainActivity : Activity() {
         touchpadMode = !touchpadMode
         dpadPanel.visibility = if (touchpadMode) View.GONE else View.VISIBLE
         touchpadPanel.visibility = if (touchpadMode) View.VISIBLE else View.GONE
-        modeButton.text = if (touchpadMode) "✥ D-PAD" else "☝ TOUCHPAD"
+        modeButton.text = if (touchpadMode) "✥" else "▦"
+        modeButton.contentDescription = if (touchpadMode) "Switch to D-pad" else "Switch to touchpad"
     }
 
     private fun showPowerOptions() {
