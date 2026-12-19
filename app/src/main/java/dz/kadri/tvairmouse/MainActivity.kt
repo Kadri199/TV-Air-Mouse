@@ -77,6 +77,12 @@ class MainActivity : Activity() {
         }
         layout.addView(serviceStatusView)
         refreshServiceStatus()
+        val castReceiver = Button(this).apply {
+            text = "Open Screen / Camera Cast Receiver"
+            textSize = 18f
+            setOnClickListener { startActivity(Intent(this@MainActivity, CastReceiverActivity::class.java)) }
+        }
+        layout.addView(castReceiver)
         layout.addView(register)
         layout.addView(enable)
         val update = Button(this).apply {
