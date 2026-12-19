@@ -62,7 +62,11 @@ jobs:
         with:
           tag_name: tv-air-mouse-latest
           name: TV Air Mouse — TV + Phone
-          body: |\n            Signed release APKs.\n            Version code: ${{ github.run_number }}\n            Version name: 1.0.${{ github.run_number }}\n            Both apps use the permanent signing certificate; casting and reverse mirroring are still under development.
+          body: |
+            Signed release APKs.
+            Version code: ${{ github.run_number }}
+            Version name: 1.0.${{ github.run_number }}
+            Both apps use the permanent signing certificate; casting and reverse mirroring are still under development.
           files: |
             app/build/outputs/apk/release/app-release.apk
             phone/build/outputs/apk/release/phone-release.apk
