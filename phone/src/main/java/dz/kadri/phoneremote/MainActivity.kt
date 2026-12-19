@@ -81,7 +81,7 @@ class MainActivity : Activity() {
         val pairingRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(10), dp(10), dp(10))
+            setPadding(dp(8), dp(3), dp(8), dp(3))
         }
         val tvIcon = TextView(this).apply {
             text = "▣"
@@ -89,7 +89,7 @@ class MainActivity : Activity() {
             setTextColor(0xFF59B8FF.toInt())
             gravity = Gravity.CENTER
         }
-        pairingRow.addView(tvIcon, LinearParams(48, 58))
+        pairingRow.addView(tvIcon, LinearParams(38, 42))
         val pairFields = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         pairFields.addView(label("TV NOT PAIRED", 15f, Color.WHITE, true))
         pairingCode = EditText(this).apply {
@@ -102,7 +102,7 @@ class MainActivity : Activity() {
             background = rounded(0xFF142B4D.toInt(), 12, 0xFF315C91.toInt(), 1)
             setPadding(dp(12), 0, dp(8), 0)
         }
-        pairFields.addView(pairingCode, LinearParams(-1, 44))
+        pairFields.addView(pairingCode, LinearParams(-1, 36))
         pairingRow.addView(pairFields, LinearParams(0, -2, 1f))
         val pair = actionButton("PAIR TV", blue, 13f) { pairWithTv() }
         pairingRow.addView(pair, LinearParams(94, 48).apply { leftMargin = dp(8) })
@@ -332,10 +332,10 @@ class MainActivity : Activity() {
         box.orientation = LinearLayout.VERTICAL
         box.gravity = Gravity.CENTER
         box.setPadding(dp(8), dp(8), dp(8), dp(8))
-        val glyph = label(symbol, 34f, Color.WHITE, true)
+        val glyph = label(symbol, 22f, Color.WHITE, true)
         box.addView(glyph)
-        box.addView(label(title, 14f, Color.WHITE, true))
-        box.addView(label(subtitle, 11f, 0xFFD4E2F7.toInt()))
+        box.addView(label(title, 11f, Color.WHITE, true))
+        box.addView(label(subtitle, 9f, 0xFFD4E2F7.toInt()))
         box.setOnClickListener { action() }
         return box
     }
@@ -354,8 +354,8 @@ class MainActivity : Activity() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         background = rounded(0xFF102B50.toInt(), 28, blue, 2)
-        addView(label(symbol, 42f, Color.WHITE, true))
-        addView(label(caption, 16f, Color.WHITE, true))
+        addView(label(symbol, 25f, Color.WHITE, true))
+        addView(label(caption, 11f, Color.WHITE, true))
         setOnClickListener { action() }
     }
 
