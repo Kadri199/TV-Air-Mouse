@@ -402,7 +402,7 @@ class AirMouseAccessibilityService : AccessibilityService() {
         private const val DISCOVERY_PORT = 47622
         private const val PHONE_MOVE_SCALE = 1.6f
         private const val PHONE_DPAD_STEP_DP = 18f
-        private const val MOVE_STEP_DP = 9f
+        private const val MOVE_STEP_DP = 15f
         private const val MOVE_INTERVAL_MS = 32L
         private const val OK_TOGGLE_HOLD_MS = 5_000L
         private const val TAP_DURATION_MS = 100L
