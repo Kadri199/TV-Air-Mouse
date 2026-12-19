@@ -2,7 +2,7 @@ name: Build TV and Phone APKs
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/phone-screen-audio-camera-cast]
   workflow_dispatch:
 
 concurrency:
@@ -80,7 +80,7 @@ jobs:
             Signed release APKs.
             Version code: ${{ github.run_number }}
             Version name: 1.0.${{ github.run_number }}
-            Both apps use the permanent signing certificate; casting and reverse mirroring are still under development.
+            Both apps use the permanent signing certificate; Phone-to-TV screen/audio and camera casting are included in this build.
           files: |
             app/build/outputs/apk/release/app-release.apk
             phone/build/outputs/apk/release/phone-release.apk
