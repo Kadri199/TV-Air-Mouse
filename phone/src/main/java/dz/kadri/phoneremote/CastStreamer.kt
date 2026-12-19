@@ -50,8 +50,8 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
                 val surface = encoder!!.createInputSurface()
                 virtualDisplay = mp.createVirtualDisplay("TVAirMouseScreen", 1280, 720, 240,
                     DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, null)
-                startPlaybackAudio(mp)
                 running.set(true)
+                startPlaybackAudio(mp)
                 drainVideo()
             } catch (e: Exception) { onStatus("Screen cast failed: ${e.message}"); stop() }
         }
