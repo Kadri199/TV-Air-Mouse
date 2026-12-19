@@ -91,6 +91,7 @@ jobs:
     name: Test phone APK separately (Android 13)
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - name: Download signed APK artifact
         uses: actions/download-artifact@v4
@@ -105,12 +106,21 @@ jobs:
           arch: x86_64
           profile: pixel_2
           cores: 4
-          emulator-boot-timeout: 900
+          emulator-boot-timeout: 300
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           disable-animations: true
           script: |
+            set -euxo pipefail
             adb wait-for-device
-            adb shell getprop sys.boot_completed
-            adb install -r apks/phone/build/outputs/apk/release/phone-release.apk
+            for attempt in $(seq 1 60); do
+              BOOTED="$(adb shell getprop sys.boot_completed | tr -d '\\r')"
+              [ "$BOOTED" = "1" ] && break
+              sleep 2
+            done
+            test "$(adb shell getprop sys.boot_completed | tr -d '\\r')" = "1"
+            timeout 90s adb install -r -t apks/phone/build/outputs/apk/release/phone-release.apk || {
+              adb logcat -d -t 3000
+              exit 1
+            }
             adb shell monkey -p dz.kadri.phoneremote 1
             adb shell pm path dz.kadri.phoneremote
