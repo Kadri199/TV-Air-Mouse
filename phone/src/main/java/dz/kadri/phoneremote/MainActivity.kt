@@ -3,11 +3,14 @@ package dz.kadri.phoneremote
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.projection.MediaProjectionManager
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.widget.*
 import java.io.PrintWriter
 import java.net.Socket
@@ -22,6 +25,10 @@ class MainActivity : Activity() {
     @Volatile private var writer: PrintWriter? = null
     private lateinit var status: TextView
     private lateinit var pairingCode: EditText
+    private lateinit var dpadPanel: LinearLayout
+    private lateinit var touchpadPanel: FrameLayout
+    private lateinit var modeButton: TextView
+    private var touchpadMode = false
     private var lastX = 0f
     private var lastY = 0f
     private var moved = false
@@ -29,93 +36,195 @@ class MainActivity : Activity() {
     private val screenCaptureRequest = 4101
     private val cameraPermissionRequest = 4102
     private val audioPermissionRequest = 4103
+    private val blue = 0xFF168BFF.toInt()
+    private val navy = 0xFF06142D.toInt()
+    private val muted = 0xFF9EB4D5.toInt()
+    private val green = 0xFF00D6A0.toInt()
+    private val purple = 0xFF9B55FF.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         updater = AppUpdater(this)
         castStreamer = CastStreamer(this) { message -> runOnUiThread { status.text = message } }
-        window.statusBarColor = Color.rgb(12, 20, 35)
-        window.navigationBarColor = Color.rgb(12, 20, 35)
-        val root = LinearLayout(this).apply {
+        window.statusBarColor = 0xFF041027.toInt()
+        window.navigationBarColor = 0xFF041027.toInt()
+        window.decorView.systemUiVisibility = 0
+
+        val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(20, 24, 20, 18)
-            setBackgroundColor(Color.rgb(12, 20, 35))
+            setPadding(dp(16), dp(12), dp(16), dp(18))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF06142D.toInt(), 0xFF020A1C.toInt(), 0xFF071B3B.toInt()))
         }
-        fun text(value: String, size: Float = 16f) = TextView(this).apply {
-            text = value; textSize = size; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(page) }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        root.addView(text("TV REMOTE", 27f))
-        root.addView(text("Connect your phone and TV to the same Wi-Fi", 13f))
-        // Keep the updater near the top so it remains visible on short phone screens.
-        root.addView(button("UPDATE PHONE APP") { updater.checkForUpdates() })
-        pairingCode = EditText(this).apply {
-            hint = "6-digit code shown on TV"
-            setSingleLine(true); inputType = 2; gravity = Gravity.CENTER; textSize = 24f
+        header.addView(iconButton("⚙", 52, blue) { send("SETTINGS") })
+        val brand = TextView(this).apply {
+            text = "▣  TV Air Mouse"
+            textSize = 22f
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-            setHintTextColor(0xFF9AA9BE.toInt())
-            setBackgroundColor(0xFF24354D.toInt())
-            setPadding(16, 0, 16, 0)
+            gravity = Gravity.CENTER
         }
-        root.addView(pairingCode, LinearLayout.LayoutParams(-1, 54))
-        root.addView(button("PAIR WITH TV") { pairWithTv() })
-        status = text("Not connected", 13f)
-        root.addView(status)
-        root.addView(button("CAST PHONE SCREEN + AUDIO") { requestScreenCast() })
-        root.addView(button("CAST CAMERA") { requestCameraCast() })
-        root.addView(button("SWITCH FRONT / REAR CAMERA") { castStreamer.switchCamera() })
-        root.addView(button("STOP CASTING") { castStreamer.stop(); status.text = "Casting stopped" })
+        header.addView(brand, LinearParams(0, 58, 1f))
+        val power = iconButton("⏻", 52, 0xFFFF405D.toInt()) { showPowerOptions() }
+        power.setOnLongClickListener { showPowerOptions(); true }
+        header.addView(power)
+        page.addView(header)
 
-        val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        row.addView(button("◀") { send("DPAD_LEFT") })
-        row.addView(button("▲") { send("DPAD_UP") })
-        row.addView(button("OK") { send("OK") })
-        row.addView(button("▼") { send("DPAD_DOWN") })
-        row.addView(button("▶") { send("DPAD_RIGHT") })
-        root.addView(row)
+        page.addView(spacer(12))
+        val pairingCard = card(0xFF0A1D3D.toInt(), blue, 18)
+        val pairingRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(10), dp(10), dp(10))
+        }
+        val tvIcon = TextView(this).apply {
+            text = "▣"
+            textSize = 34f
+            setTextColor(0xFF59B8FF.toInt())
+            gravity = Gravity.CENTER
+        }
+        pairingRow.addView(tvIcon, LinearParams(48, 58))
+        val pairFields = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        pairFields.addView(label("TV NOT PAIRED", 15f, Color.WHITE, true))
+        pairingCode = EditText(this).apply {
+            hint = "6-digit TV code"
+            setSingleLine(true)
+            inputType = 2
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            setHintTextColor(muted)
+            background = rounded(0xFF142B4D.toInt(), 12, 0xFF315C91.toInt(), 1)
+            setPadding(dp(12), 0, dp(8), 0)
+        }
+        pairFields.addView(pairingCode, LinearParams(-1, 44))
+        pairingRow.addView(pairFields, LinearParams(0, -2, 1f))
+        val pair = actionButton("PAIR TV", blue, 13f) { pairWithTv() }
+        pairingRow.addView(pair, LinearParams(94, 48).apply { leftMargin = dp(8) })
+        pairingCard.addView(pairingRow)
+        page.addView(pairingCard)
 
-        val pad = FrameLayout(this).apply {
-            setBackgroundColor(0xFF24354D.toInt())
+        status = label("Connect your phone and TV to the same Wi-Fi", 12f, muted)
+        status.gravity = Gravity.CENTER
+        status.setPadding(0, dp(8), 0, dp(4))
+        page.addView(status)
+
+        page.addView(spacer(10))
+        val controlHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        controlHeader.addView(label("REMOTE CONTROL", 13f, muted, true), LinearParams(0, -2, 1f))
+        modeButton = actionButton("☝ TOUCHPAD", 0xFF14396B.toInt(), 12f) { toggleControlMode() }
+        controlHeader.addView(modeButton, LinearParams(-2, 40))
+        page.addView(controlHeader)
+
+        dpadPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(4))
+        }
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        top.addView(dpadButton("⌃") { send("DPAD_UP") }, LinearParams(104, 66))
+        dpadPanel.addView(top)
+        val middle = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        middle.addView(dpadButton("‹") { send("DPAD_LEFT") }, LinearParams(92, 76))
+        middle.addView(dpadButton("OK", true) { send("OK") }, LinearParams(104, 88))
+        middle.addView(dpadButton("›") { send("DPAD_RIGHT") }, LinearParams(92, 76))
+        dpadPanel.addView(middle)
+        val bottom = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        bottom.addView(dpadButton("⌄") { send("DPAD_DOWN") }, LinearParams(104, 66))
+        dpadPanel.addView(bottom)
+        page.addView(dpadPanel)
+
+        touchpadPanel = FrameLayout(this).apply {
+            background = rounded(0xFF102B50.toInt(), 24, blue, 2)
+            visibility = View.GONE
             setOnTouchListener { _, event ->
                 when (event.action) {
-                    MotionEvent.ACTION_DOWN -> {
-                        lastX = event.x; lastY = event.y; moved = false; true
-                    }
+                    MotionEvent.ACTION_DOWN -> { lastX = event.x; lastY = event.y; moved = false; true }
                     MotionEvent.ACTION_MOVE -> {
                         val dx = (event.x - lastX).toInt()
                         val dy = (event.y - lastY).toInt()
                         lastX = event.x; lastY = event.y
-                        if (dx != 0 || dy != 0) {
-                            moved = true
-                            send("MOVE $dx $dy")
-                        }
+                        if (dx != 0 || dy != 0) { moved = true; send("MOVE $dx $dy") }
                         true
                     }
-                    MotionEvent.ACTION_UP -> {
-                        if (!moved) send("TAP")
-                        true
-                    }
+                    MotionEvent.ACTION_UP -> { if (!moved) send("TAP"); true }
                     else -> true
                 }
             }
         }
-        pad.addView(text("TOUCHPAD\nSlide to move • Tap to click", 15f),
-            FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
-        root.addView(pad, LinearLayout.LayoutParams(-1, 0, 1f).apply {
-            setMargins(0, 14, 0, 10)
-        })
+        val touchLabel = label("TOUCHPAD\nSlide to move  •  Tap to click", 16f, Color.WHITE, true)
+        touchLabel.gravity = Gravity.CENTER
+        touchpadPanel.addView(touchLabel, FrameLayout.LayoutParams(-1, -1))
+        page.addView(touchpadPanel, LinearParams(-1, 220).apply { topMargin = dp(12) })
 
-        val actions = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        actions.addView(button("MOUSE ON") { send("CURSOR_ON") })
-        actions.addView(button("MOUSE OFF") { send("CURSOR_OFF") })
-        root.addView(actions)
-        val actions2 = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        actions2.addView(button("BACK") { send("BACK") })
-        actions2.addView(button("HOME") { send("HOME") })
-        root.addView(actions2)
-        setContentView(root)
+        page.addView(spacer(12))
+        val castTitle = label("CAST TO TV", 13f, muted, true)
+        page.addView(castTitle)
+        val casts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        casts.addView(castCard("▣", "CAST PHONE", "Screen + audio", green) { requestScreenCast() }, LinearParams(0, 154, 1f).apply { rightMargin = dp(6) })
+        casts.addView(castCard("◉", "CAST CAMERA", "Live camera", purple) { requestCameraCast() }, LinearParams(0, 154, 1f).apply { leftMargin = dp(6) })
+        page.addView(casts)
+
+        page.addView(spacer(8))
+        val mouseRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        mouseRow.addView(mouseChip("PHONE MOUSE  •  OFF") { toggleMouse("PHONE") }, LinearParams(0, 42, 1f).apply { rightMargin = dp(6) })
+        mouseRow.addView(mouseChip("CAMERA MOUSE  •  OFF") { toggleMouse("CAMERA") }, LinearParams(0, 42, 1f).apply { leftMargin = dp(6) })
+        page.addView(mouseRow)
+
+        page.addView(spacer(14))
+        val nav = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+        nav.addView(navButton("←", "BACK") { send("BACK") }, LinearParams(0, 112, 1f).apply { rightMargin = dp(10) })
+        nav.addView(navButton("⌂", "HOME") { send("HOME") }, LinearParams(0, 112, 1f).apply { leftMargin = dp(10) })
+        page.addView(nav)
+
+        page.addView(spacer(8))
+        val update = TextView(this).apply {
+            text = "Check for phone app updates"
+            textSize = 12f
+            setTextColor(muted)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(4))
+            setOnClickListener { updater.checkForUpdates() }
+        }
+        page.addView(update)
+        setContentView(scroll)
     }
 
+    private fun toggleControlMode() {
+        touchpadMode = !touchpadMode
+        dpadPanel.visibility = if (touchpadMode) View.GONE else View.VISIBLE
+        touchpadPanel.visibility = if (touchpadMode) View.VISIBLE else View.GONE
+        modeButton.text = if (touchpadMode) "✥ D-PAD" else "☝ TOUCHPAD"
+    }
+
+    private fun showPowerOptions() {
+        val choices = arrayOf("Shutdown…", "Restart…", "Open TV power menu")
+        android.app.AlertDialog.Builder(this)
+            .setTitle("TV power")
+            .setItems(choices) { _, which ->
+                // Android TV controls the final confirmation in its own system power dialog.
+                send("POWER_MENU")
+                status.text = when (which) {
+                    0 -> "Choose Shut down on the TV"
+                    1 -> "Choose Restart on the TV"
+                    else -> "TV power menu opened"
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun toggleMouse(source: String) {
+        val enabled = getPreferences(MODE_PRIVATE).getBoolean("mouse_$source", false).not()
+        getPreferences(MODE_PRIVATE).edit().putBoolean("mouse_$source", enabled).apply()
+        send(if (enabled) "CURSOR_ON" else "CURSOR_OFF")
+        status.text = "$source mouse ${if (enabled) "ON" else "OFF"}"
+    }
 
     private fun tvHost(): String? {
         if (socket?.isConnected != true || socket?.isClosed != false) {
@@ -171,10 +280,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun button(label: String, action: () -> Unit) = Button(this).apply {
-        text = label; textSize = 11f; setOnClickListener { action() }
-    }
-
     private fun pairWithTv() {
         val code = pairingCode.text.toString().trim()
         if (!code.matches(Regex("\\d{6}"))) { status.text = "Enter the 6-digit code shown on TV"; return }
@@ -205,7 +310,7 @@ class MainActivity : Activity() {
                     try { socket?.close() } catch (_: Exception) { }
                     socket = finalSocket
                     writer = output
-                    status.text = "Paired with TV"
+                    status.text = "✓ Connected to TV"
                 }
             } catch (e: Exception) {
                 try { paired?.close() } catch (_: Exception) { }
@@ -223,9 +328,99 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun castCard(symbol: String, title: String, subtitle: String, accent: Int, action: () -> Unit): LinearLayout {
+        val box = card(0xFF0C2941.toInt(), accent, 20)
+        box.orientation = LinearLayout.VERTICAL
+        box.gravity = Gravity.CENTER
+        box.setPadding(dp(8), dp(8), dp(8), dp(8))
+        val glyph = label(symbol, 34f, Color.WHITE, true)
+        box.addView(glyph)
+        box.addView(label(title, 14f, Color.WHITE, true))
+        box.addView(label(subtitle, 11f, 0xFFD4E2F7.toInt()))
+        box.setOnClickListener { action() }
+        return box
+    }
+
+    private fun mouseChip(title: String, action: () -> Unit) = TextView(this).apply {
+        text = "◉  $title"
+        textSize = 10f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setTextColor(0xFFDCE8FA.toInt())
+        background = rounded(0xFF0A1C35.toInt(), 18, 0xFF254A78.toInt(), 1)
+        setOnClickListener { action() }
+    }
+
+    private fun navButton(symbol: String, caption: String, action: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        background = rounded(0xFF102B50.toInt(), 28, blue, 2)
+        addView(label(symbol, 42f, Color.WHITE, true))
+        addView(label(caption, 16f, Color.WHITE, true))
+        setOnClickListener { action() }
+    }
+
+    private fun dpadButton(value: String, center: Boolean = false, action: () -> Unit) = TextView(this).apply {
+        text = value
+        textSize = if (center) 22f else 34f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+        background = if (center) rounded(0xFF0759D8.toInt(), 50, 0xFF19A5FF.toInt(), 2)
+            else rounded(0xFF142B50.toInt(), 22, 0xFF176BC5.toInt(), 1)
+        setOnClickListener { action() }
+    }
+
+    private fun iconButton(symbol: String, size: Int, accent: Int, action: () -> Unit) = TextView(this).apply {
+        text = symbol
+        textSize = 27f
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+        background = rounded(0xFF10284C.toInt(), 18, accent, 2)
+        setOnClickListener { action() }
+        layoutParams = LinearParams(size, size)
+    }
+
+    private fun actionButton(title: String, color: Int, size: Float, action: () -> Unit) = TextView(this).apply {
+        text = title
+        textSize = size
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+        background = rounded(color, 14, blue, 1)
+        setPadding(dp(10), 0, dp(10), 0)
+        setOnClickListener { action() }
+    }
+
+    private fun card(color: Int, stroke: Int, radius: Int) = LinearLayout(this).apply {
+        background = rounded(color, radius, stroke, 1)
+        clipToOutline = true
+    }
+
+    private fun rounded(color: Int, radius: Int, stroke: Int = 0, strokeWidth: Int = 0) =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (strokeWidth > 0) setStroke(dp(strokeWidth), stroke)
+        }
+
+    private fun label(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+        if (bold) typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    private fun spacer(height: Int) = View(this).apply { layoutParams = LinearParams(1, dp(height)) }
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun LinearParams(width: Int, height: Int, weight: Float = 0f) =
+        LinearLayout.LayoutParams(if (width < 0) width else dp(width), if (height < 0) height else dp(height), weight)
+
     override fun onDestroy() {
         castStreamer.stop()
         try { writer?.close(); socket?.close() } catch (_: Exception) { }
+        updater.dispose()
         super.onDestroy()
     }
 }
