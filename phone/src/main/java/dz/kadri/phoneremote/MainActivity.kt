@@ -1,6 +1,8 @@
 package dz.kadri.phoneremote
 
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
@@ -22,10 +24,15 @@ class MainActivity : Activity() {
     private var lastX = 0f
     private var lastY = 0f
     private var moved = false
+    private lateinit var castStreamer: CastStreamer
+    private val screenCaptureRequest = 4101
+    private val cameraPermissionRequest = 4102
+    private val audioPermissionRequest = 4103
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         updater = AppUpdater(this)
+        castStreamer = CastStreamer(this) { message -> runOnUiThread { status.text = message } }
         window.statusBarColor = Color.rgb(12, 20, 35)
         window.navigationBarColor = Color.rgb(12, 20, 35)
         val root = LinearLayout(this).apply {
@@ -53,6 +60,10 @@ class MainActivity : Activity() {
         root.addView(button("PAIR WITH TV") { pairWithTv() })
         status = text("Not connected", 13f)
         root.addView(status)
+        root.addView(button("CAST PHONE SCREEN + AUDIO") { requestScreenCast() })
+        root.addView(button("CAST CAMERA") { requestCameraCast() })
+        root.addView(button("SWITCH FRONT / REAR CAMERA") { castStreamer.switchCamera() })
+        root.addView(button("STOP CASTING") { castStreamer.stop(); status.text = "Casting stopped" })
 
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
         row.addView(button("◀") { send("DPAD_LEFT") })
@@ -101,8 +112,62 @@ class MainActivity : Activity() {
         actions2.addView(button("BACK") { send("BACK") })
         actions2.addView(button("HOME") { send("HOME") })
         root.addView(actions2)
-        root.addView(text("Screen and camera casting will be added after remote connection is stable.", 12f))
         setContentView(root)
+    }
+
+
+    private fun tvHost(): String? {
+        if (socket?.isConnected != true || socket?.isClosed != false) {
+            status.text = "Pair with TV first"
+            return null
+        }
+        return socket?.inetAddress?.hostAddress
+    }
+
+    private fun requestScreenCast() {
+        if (tvHost() == null) return
+        if (android.os.Build.VERSION.SDK_INT >= 23 &&
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), audioPermissionRequest)
+            return
+        }
+        launchScreenPermission()
+    }
+
+    private fun launchScreenPermission() {
+        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        startActivityForResult(manager.createScreenCaptureIntent(), screenCaptureRequest)
+    }
+
+    private fun requestCameraCast() {
+        if (tvHost() == null) return
+        if (android.os.Build.VERSION.SDK_INT >= 23 &&
+            checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.CAMERA), cameraPermissionRequest)
+            return
+        }
+        castStreamer.startCamera(tvHost()!!, pairingCode.text.toString().trim())
+    }
+
+    @Deprecated("Use platform activity result; kept compatible with minSdk 23")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == screenCaptureRequest) {
+            if (resultCode == RESULT_OK && data != null) {
+                val host = tvHost() ?: return
+                castStreamer.startScreen(host, pairingCode.text.toString().trim(), resultCode, data)
+            } else status.text = "Screen sharing permission was cancelled"
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        when (requestCode) {
+            cameraPermissionRequest -> if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) requestCameraCast()
+                else status.text = "Camera permission denied"
+            audioPermissionRequest -> if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) launchScreenPermission()
+                else status.text = "Audio permission is needed for playback audio capture"
+        }
     }
 
     private fun button(label: String, action: () -> Unit) = Button(this).apply {
@@ -158,6 +223,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        castStreamer.stop()
         try { writer?.close(); socket?.close() } catch (_: Exception) { }
         super.onDestroy()
     }
