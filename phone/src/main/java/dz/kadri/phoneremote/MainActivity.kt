@@ -8,13 +8,16 @@ import android.view.MotionEvent
 import android.widget.*
 import java.io.PrintWriter
 import java.net.Socket
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
 import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     private var socket: Socket? = null
     @Volatile private var writer: PrintWriter? = null
     private lateinit var status: TextView
-    private lateinit var host: EditText
+    private lateinit var pairingCode: EditText
     private var lastX = 0f
     private var lastY = 0f
     private var moved = false
@@ -34,12 +37,13 @@ class MainActivity : Activity() {
         }
         root.addView(text("TV REMOTE", 27f))
         root.addView(text("Connect your phone and TV to the same Wi-Fi", 13f))
-        host = EditText(this).apply {
-            hint = "TV IP address (example: 192.168.1.20)"
-            setSingleLine(true); setTextColor(Color.WHITE); setHintTextColor(0xFF9AA9BE.toInt())
+        pairingCode = EditText(this).apply {
+            hint = "6-digit code shown on TV"
+            setSingleLine(true); inputType = 2; gravity = Gravity.CENTER; textSize = 24f
+            setTextColor(Color.WHITE); setHintTextColor(0xFF9AA9BE.toInt())
         }
-        root.addView(host, LinearLayout.LayoutParams(-1, 54))
-        root.addView(button("CONNECT TO TV") { connectToTv() })
+        root.addView(pairingCode, LinearLayout.LayoutParams(-1, 54))
+        root.addView(button("PAIR WITH TV") { pairWithTv() })
         status = text("Not connected", 13f)
         root.addView(status)
 
@@ -98,28 +102,47 @@ class MainActivity : Activity() {
         text = label; textSize = 11f; setOnClickListener { action() }
     }
 
-    private fun connectToTv() {
-        val address = host.text.toString().trim()
-        if (address.isBlank()) { status.text = "Enter the TV IP address"; return }
+    private fun pairWithTv() {
+        val code = pairingCode.text.toString().trim()
+        if (!code.matches(Regex("\\d{6}"))) { status.text = "Enter the 6-digit code shown on TV"; return }
+        status.text = "Searching for TV…"
         thread {
+            var paired: Socket? = null
             try {
-                val newSocket = Socket(address, 47621)
-                val newWriter = PrintWriter(newSocket.getOutputStream(), true)
+                val address = DatagramSocket().use { udp ->
+                    udp.broadcast = true
+                    udp.soTimeout = 3500
+                    val data = "DISCOVER $code".toByteArray()
+                    udp.send(DatagramPacket(data, data.size, InetAddress.getByName("255.255.255.255"), 47622))
+                    val buffer = ByteArray(128)
+                    val response = DatagramPacket(buffer, buffer.size)
+                    udp.receive(response)
+                    if (!String(response.data, 0, response.length).startsWith("TV_AIR_MOUSE"))
+                        throw IllegalStateException("TV discovery failed")
+                    response.address
+                }
+                paired = Socket(address, 47621).apply { soTimeout = 3500 }
+                val output = PrintWriter(paired!!.getOutputStream(), true)
+                val answer = paired!!.getInputStream().bufferedReader().readLine()
+                if (answer != "PAIRED") throw IllegalStateException("Pairing rejected")
+                paired!!.soTimeout = 0
+                val finalSocket = paired!!
                 runOnUiThread {
                     try { socket?.close() } catch (_: Exception) { }
-                    socket = newSocket
-                    writer = newWriter
-                    status.text = "Connected to $address"
+                    socket = finalSocket
+                    writer = output
+                    status.text = "Paired with TV"
                 }
-            } catch (_: Exception) {
-                runOnUiThread { status.text = "Connection failed — TV receiver is not available yet" }
+            } catch (e: Exception) {
+                try { paired?.close() } catch (_: Exception) { }
+                runOnUiThread { status.text = e.message ?: "Pairing failed" }
             }
         }
     }
 
     private fun send(command: String) {
         val output = writer
-        if (output == null) { status.text = "Connect to TV first"; return }
+        if (output == null) { status.text = "Pair with TV first"; return }
         thread {
             try { output.println(command) }
             catch (_: Exception) { runOnUiThread { status.text = "Disconnected" } }
