@@ -52,17 +52,17 @@ class MainActivity : Activity() {
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(18))
+            setPadding(dp(12), dp(6), dp(12), dp(8))
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(0xFF06142D.toInt(), 0xFF020A1C.toInt(), 0xFF071B3B.toInt()))
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(page) }
+        
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        header.addView(iconButton("⚙", 52, blue) { send("SETTINGS") })
+        header.addView(iconButton("⚙", 42, blue) { send("SETTINGS") })
         val brand = TextView(this).apply {
             text = "▣  TV Air Mouse"
             textSize = 22f
@@ -70,13 +70,13 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
-        header.addView(brand, LinearParams(0, 58, 1f))
-        val power = iconButton("⏻", 52, 0xFFFF405D.toInt()) { showPowerOptions() }
+        header.addView(brand, LinearParams(0, 44, 1f))
+        val power = iconButton("⏻", 42, 0xFFFF405D.toInt()) { showPowerOptions() }
         power.setOnLongClickListener { showPowerOptions(); true }
         header.addView(power)
         page.addView(header)
 
-        page.addView(spacer(12))
+        page.addView(spacer(5))
         val pairingCard = card(0xFF0A1D3D.toInt(), blue, 18)
         val pairingRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -107,18 +107,18 @@ class MainActivity : Activity() {
         val pair = actionButton("PAIR TV", blue, 13f) { pairWithTv() }
         pairingRow.addView(pair, LinearParams(94, 48).apply { leftMargin = dp(8) })
         pairingCard.addView(pairingRow)
-        page.addView(pairingCard)
+        page.addView(pairingCard, LinearParams(-1, 62))
 
         status = label("Connect your phone and TV to the same Wi-Fi", 12f, muted)
         status.gravity = Gravity.CENTER
         status.setPadding(0, dp(8), 0, dp(4))
-        page.addView(status)
+        page.addView(status, LinearParams(-1, 25))
 
-        page.addView(spacer(10))
+        page.addView(spacer(3))
         val controlHeader = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         controlHeader.addView(label("REMOTE CONTROL", 13f, muted, true), LinearParams(0, -2, 1f))
         modeButton = actionButton("☝ TOUCHPAD", 0xFF14396B.toInt(), 12f) { toggleControlMode() }
-        controlHeader.addView(modeButton, LinearParams(-2, 40))
+        controlHeader.addView(modeButton, LinearParams(-2, 32))
         page.addView(controlHeader)
 
         dpadPanel = LinearLayout(this).apply {
@@ -127,17 +127,17 @@ class MainActivity : Activity() {
             setPadding(0, dp(8), 0, dp(4))
         }
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        top.addView(dpadButton("⌃") { send("DPAD_UP") }, LinearParams(104, 66))
+        top.addView(dpadButton("⌃") { send("DPAD_UP") }, LinearParams(84, 42))
         dpadPanel.addView(top)
         val middle = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        middle.addView(dpadButton("‹") { send("DPAD_LEFT") }, LinearParams(92, 76))
-        middle.addView(dpadButton("OK", true) { send("OK") }, LinearParams(104, 88))
+        middle.addView(dpadButton("‹") { send("DPAD_LEFT") }, LinearParams(76, 54))
+        middle.addView(dpadButton("OK", true) { send("OK") }, LinearParams(84, 62))
         middle.addView(dpadButton("›") { send("DPAD_RIGHT") }, LinearParams(92, 76))
         dpadPanel.addView(middle)
         val bottom = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        bottom.addView(dpadButton("⌄") { send("DPAD_DOWN") }, LinearParams(104, 66))
+        bottom.addView(dpadButton("⌄") { send("DPAD_DOWN") }, LinearParams(84, 42))
         dpadPanel.addView(bottom)
-        page.addView(dpadPanel)
+        page.addView(dpadPanel, LinearParams(-1, 0, 1f))
 
         touchpadPanel = FrameLayout(this).apply {
             background = rounded(0xFF102B50.toInt(), 24, blue, 2)
@@ -160,29 +160,29 @@ class MainActivity : Activity() {
         val touchLabel = label("TOUCHPAD\nSlide to move  •  Tap to click", 16f, Color.WHITE, true)
         touchLabel.gravity = Gravity.CENTER
         touchpadPanel.addView(touchLabel, FrameLayout.LayoutParams(-1, -1))
-        page.addView(touchpadPanel, LinearParams(-1, 220).apply { topMargin = dp(12) })
+        page.addView(touchpadPanel, LinearParams(-1, 0, 1f).apply { topMargin = dp(4) })
 
-        page.addView(spacer(12))
+        page.addView(spacer(3))
         val castTitle = label("CAST TO TV", 13f, muted, true)
         page.addView(castTitle)
         val casts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        casts.addView(castCard("▣", "CAST PHONE", "Screen + audio", green) { requestScreenCast() }, LinearParams(0, 154, 1f).apply { rightMargin = dp(6) })
-        casts.addView(castCard("◉", "CAST CAMERA", "Live camera", purple) { requestCameraCast() }, LinearParams(0, 154, 1f).apply { leftMargin = dp(6) })
+        casts.addView(castCard("▣", "CAST PHONE", "Screen + audio", green) { requestScreenCast() }, LinearParams(0, 64, 1f).apply { rightMargin = dp(5) })
+        casts.addView(castCard("◉", "CAST CAMERA", "Live camera", purple) { requestCameraCast() }, LinearParams(0, 64, 1f).apply { leftMargin = dp(5) })
         page.addView(casts)
 
-        page.addView(spacer(8))
+        page.addView(spacer(3))
         val mouseRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        mouseRow.addView(mouseChip("PHONE MOUSE  •  OFF") { toggleMouse("PHONE") }, LinearParams(0, 42, 1f).apply { rightMargin = dp(6) })
-        mouseRow.addView(mouseChip("CAMERA MOUSE  •  OFF") { toggleMouse("CAMERA") }, LinearParams(0, 42, 1f).apply { leftMargin = dp(6) })
+        mouseRow.addView(mouseChip("MOUSE ON") { setMouse(true) }, LinearParams(0, 30, 1f).apply { rightMargin = dp(5) })
+        mouseRow.addView(mouseChip("MOUSE OFF") { setMouse(false) }, LinearParams(0, 30, 1f).apply { leftMargin = dp(5) })
         page.addView(mouseRow)
 
-        page.addView(spacer(14))
+        page.addView(spacer(4))
         val nav = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        nav.addView(navButton("←", "BACK") { send("BACK") }, LinearParams(0, 112, 1f).apply { rightMargin = dp(10) })
+        nav.addView(navButton("←", "BACK") { send("BACK") }, LinearParams(0, 58, 1f).apply { rightMargin = dp(10) })
         nav.addView(navButton("⌂", "HOME") { send("HOME") }, LinearParams(0, 112, 1f).apply { leftMargin = dp(10) })
         page.addView(nav)
 
-        page.addView(spacer(8))
+        page.addView(spacer(2))
         val update = TextView(this).apply {
             text = "Check for phone app updates"
             textSize = 12f
@@ -192,7 +192,7 @@ class MainActivity : Activity() {
             setOnClickListener { updater.checkForUpdates() }
         }
         page.addView(update)
-        setContentView(scroll)
+        setContentView(page)
     }
 
     private fun toggleControlMode() {
@@ -219,11 +219,10 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun toggleMouse(source: String) {
-        val enabled = getPreferences(MODE_PRIVATE).getBoolean("mouse_$source", false).not()
-        getPreferences(MODE_PRIVATE).edit().putBoolean("mouse_$source", enabled).apply()
+    private fun setMouse(enabled: Boolean) {
+        getPreferences(MODE_PRIVATE).edit().putBoolean("tv_mouse_enabled", enabled).apply()
         send(if (enabled) "CURSOR_ON" else "CURSOR_OFF")
-        status.text = "$source mouse ${if (enabled) "ON" else "OFF"}"
+        status.text = "TV cursor ${if (enabled) "ON" else "OFF"}"
     }
 
     private fun tvHost(): String? {
