@@ -59,15 +59,28 @@ class AirMouseAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        serviceInfo = serviceInfo.apply {
-            flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+        prefs().edit().putString(KEY_SERVICE_STATUS, "Starting accessibility service…").apply()
+        try {
+            serviceInfo = serviceInfo.apply {
+                flags = flags or AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+            }
+            windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+            createCursor()
+            cursorMode = prefs().getBoolean(KEY_CURSOR_ENABLED, true)
+            cursorView?.visibility = if (cursorMode) View.VISIBLE else View.INVISIBLE
+            startRemoteServer()
+            prefs().edit().putString(KEY_SERVICE_STATUS, "Accessibility service connected").apply()
+            Log.i(TAG, "Accessibility service connected")
+        } catch (e: Exception) {
+            val detail = "Startup failed: ${e.javaClass.simpleName}: ${e.message ?: "no details"}"
+            prefs().edit().putString(KEY_SERVICE_STATUS, detail).apply()
+            Log.e(TAG, detail, e)
+            serverRunning = false
+            try { serverSocket?.close(); discoverySocket?.close() } catch (_: Exception) { }
+            try { if (::windowManager.isInitialized) cursorView?.let { windowManager.removeView(it) } } catch (_: Exception) { }
+            cursorView = null
+            Toast.makeText(this, "TV Air Mouse startup failed. Open the app for details.", Toast.LENGTH_LONG).show()
         }
-        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        createCursor()
-        cursorMode = prefs().getBoolean(KEY_CURSOR_ENABLED, true)
-        cursorView?.visibility = if (cursorMode) View.VISIBLE else View.INVISIBLE
-        startRemoteServer()
-        Log.i(TAG, "Accessibility service connected")
     }
 
     private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -316,6 +329,7 @@ class AirMouseAccessibilityService : AccessibilityService() {
 
     companion object {
         const val PREFS = "tv_air_mouse"
+        const val KEY_SERVICE_STATUS = "service_status"
         const val KEY_REMOTE_DEVICE_ID = "remote_device_id"
         const val KEY_CURSOR_ENABLED = "cursor_enabled"
         const val REMOTE_DEVICE_LEARNING = -2
