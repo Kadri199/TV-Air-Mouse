@@ -21,7 +21,7 @@ Phone: Android.
 - TV remote registration and input-device filtering: implemented in the TV prototype; requires testing on the actual Iris remote.
 - Constant-speed remote movement: implemented in the TV prototype.
 - Five-second OK toggle and single-click short press: implemented in the TV prototype.
-- Phone app: UI scaffold exists; it currently expects a TV TCP receiver on port 47621, which still needs to be implemented and tested.
+- Phone app: pairing discovery (UDP 47622), TCP pairing/control (port 47621), touchpad, D-pad, mouse ON/OFF and updater are implemented. The TV receiver starts when the TV Accessibility Service is enabled; this end-to-end flow still needs real-device testing.
 - Screen/camera casting and reverse TV mirroring: not implemented yet. These need a MediaProjection-based streaming pipeline and touch-control bridge; they are not represented as finished features.
 
 ## APK signing
@@ -34,7 +34,7 @@ Both applications are configured to use one permanent signing key whenever the f
 
 The keystore must remain private and backed up. Never commit it to this repository. GitHub Actions fails rather than publishing a newly signed APK if the secrets are missing.
 
-The current previously published APKs were CI debug builds signed with the runner's temporary debug key. Moving to the permanent key therefore requires a one-time uninstall/reinstall of those existing installs. After installing the first permanent-key APKs, later builds can update them in place, provided the package IDs remain unchanged and versionCode increases.
+Older APKs from the early prototype may have been signed with a temporary debug key and may require one uninstall before switching to the permanent key. Current release APKs are signed with the permanent key. Later builds can update in place as long as the package IDs and signing key remain unchanged and versionCode increases.
 
 ## Build
 GitHub Actions builds signed release APKs after the signing secrets are configured. Install the TV APK on the television and the Phone APK on the phone only after the receiver and protocol milestones are complete and tested.
