@@ -64,6 +64,16 @@ jobs:
             unzip -t "$apk" >/dev/null
           done
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging phone/build/outputs/apk/release/phone-release.apk | grep -F "package: name='dz.kadri.phoneremote'"
+      - name: Install and launch phone APK on Android 13 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            adb install -r phone/build/outputs/apk/release/phone-release.apk
+            adb shell monkey -p dz.kadri.phoneremote 1
+            adb shell pm path dz.kadri.phoneremote
       - name: Upload both signed APKs
         uses: actions/upload-artifact@v4
         with:
