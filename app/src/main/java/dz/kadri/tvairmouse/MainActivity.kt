@@ -9,10 +9,17 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import java.security.SecureRandom
 
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences(AirMouseAccessibilityService.PREFS, MODE_PRIVATE)
+        var code = prefs.getString(KEY_PAIR_CODE, null)
+        if (code.isNullOrBlank()) {
+            code = String.format("%06d", SecureRandom().nextInt(1_000_000))
+            prefs.edit().putString(KEY_PAIR_CODE, code).apply()
+        }
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -26,6 +33,13 @@ class MainActivity : Activity() {
             textSize = 30f
             setTextColor(0xFFFFFFFF.toInt())
             gravity = Gravity.CENTER
+        }
+        val pairing = TextView(this).apply {
+            text = "PHONE PAIRING CODE\\n$code"
+            textSize = 30f
+            setTextColor(0xFF9DBBEA.toInt())
+            gravity = Gravity.CENTER
+            setPadding(0, 24, 0, 8)
         }
         val info = TextView(this).apply {
             text = "Register your TV remote first. Only that remote controls the pointer; connected keyboards continue controlling Android TV normally.\n\nWhen Air Mouse is ON, hold the remote's OK button for 5 seconds to turn it OFF. Hold OK again for 5 seconds to turn it ON. A short OK press clicks once."
@@ -53,9 +67,11 @@ class MainActivity : Activity() {
         }
 
         layout.addView(title)
+        layout.addView(pairing)
         layout.addView(info)
         layout.addView(register)
         layout.addView(enable)
         setContentView(layout)
     }
+    companion object { const val KEY_PAIR_CODE = "pair_code" }
 }
