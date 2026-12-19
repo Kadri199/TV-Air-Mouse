@@ -10,6 +10,8 @@ import android.hardware.camera2.CaptureRequest
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.*
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -27,6 +29,7 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
     @Volatile private var socket: Socket? = null
     @Volatile private var output: DataOutputStream? = null
     @Volatile private var encoder: MediaCodec? = null
+    @Volatile private var encoderSurface: Surface? = null
     @Volatile private var projection: MediaProjection? = null
     @Volatile private var virtualDisplay: VirtualDisplay? = null
     @Volatile private var audioRecord: AudioRecord? = null
@@ -47,7 +50,7 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
                 val mp = manager.getMediaProjection(resultCode, data)
                 projection = mp
                 startVideoEncoder(1280, 720)
-                val surface = encoder!!.createInputSurface()
+                val surface = encoder!!.createInputSurface().also { encoderSurface = it }
                 virtualDisplay = mp.createVirtualDisplay("TVAirMouseScreen", 1280, 720, 240,
                     DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, null)
                 running.set(true)
@@ -90,7 +93,7 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
         if (!running.get() || ids.size < 2) { onStatus("Camera switch unavailable"); return }
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         cameraIndex = (cameraIndex + 1) % ids.size
-        val surface = encoder?.inputSurface ?: return
+        val surface = encoderSurface ?: return
         closeCamera()
         openCamera(manager, ids[cameraIndex], surface)
     }
@@ -228,6 +231,8 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
         projection = null
         try { encoder?.stop(); encoder?.release() } catch (_: Exception) { }
         encoder = null
+        try { encoderSurface?.release() } catch (_: Exception) { }
+        encoderSurface = null
         try { socket?.close() } catch (_: Exception) { }
         socket = null; output = null
         try { cameraThread?.quitSafely() } catch (_: Exception) { }
