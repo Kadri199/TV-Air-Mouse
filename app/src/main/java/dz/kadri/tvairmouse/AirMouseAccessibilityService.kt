@@ -148,6 +148,12 @@ class AirMouseAccessibilityService : AccessibilityService() {
 
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
             KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A -> {
+                // Never steal OK from Android's own permission, installer, or settings
+                // windows. Those dialogs must receive the physical remote key normally.
+                if (shouldPassOkToSystemWindow()) {
+                    handler.removeCallbacks(fiveSecondOkRunnable)
+                    return false
+                }
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                     okToggled = false
                     handler.removeCallbacks(fiveSecondOkRunnable)
@@ -162,6 +168,19 @@ class AirMouseAccessibilityService : AccessibilityService() {
             }
         }
         return false
+    }
+
+
+    private fun shouldPassOkToSystemWindow(): Boolean {
+        val packageName = rootInActiveWindow?.packageName?.toString() ?: return false
+        return packageName in setOf(
+            "com.android.permissioncontroller",
+            "com.google.android.permissioncontroller",
+            "com.android.packageinstaller",
+            "com.google.android.packageinstaller",
+            "com.android.tv.settings",
+            "com.android.settings"
+        )
     }
 
     private fun isPointerKey(keyCode: Int): Boolean = when (keyCode) {
