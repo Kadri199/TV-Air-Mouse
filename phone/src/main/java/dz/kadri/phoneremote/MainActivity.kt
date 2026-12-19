@@ -1,6 +1,7 @@
 package dz.kadri.phoneremote
 
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.graphics.Color
