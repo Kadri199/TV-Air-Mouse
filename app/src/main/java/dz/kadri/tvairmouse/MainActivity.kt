@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -27,30 +28,34 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val info = TextView(this).apply {
-            text = "Enable the accessibility service to use the pointer over other TV apps.\n\nAfter enabling it, return here and press Home. Use the D-pad to move and OK to click."
-            textSize = 18f
+            text = "Register your TV remote first. Only that remote controls the pointer; connected keyboards continue controlling Android TV normally.\n\nWhen Air Mouse is ON, hold the remote's OK button for 5 seconds to turn it OFF. Hold OK again for 5 seconds to turn it ON. A short OK press clicks once."
+            textSize = 17f
             setTextColor(0xFFD6DEEA.toInt())
             gravity = Gravity.CENTER
             setPadding(0, 22, 0, 28)
         }
-        val enable = Button(this).apply {
-            text = "Enable Air Mouse"
+        val register = Button(this).apply {
+            text = "Register TV remote"
             textSize = 18f
             setOnClickListener {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                getSharedPreferences(AirMouseAccessibilityService.PREFS, MODE_PRIVATE)
+                    .edit()
+                    .putInt(AirMouseAccessibilityService.KEY_REMOTE_DEVICE_ID,
+                        AirMouseAccessibilityService.REMOTE_DEVICE_LEARNING)
+                    .apply()
+                Toast.makeText(this@MainActivity, "Now press any direction on the TV remote (not the keyboard)", Toast.LENGTH_LONG).show()
             }
         }
-        val test = Button(this).apply {
-            text = "Open Android settings"
-            setOnClickListener {
-                startActivity(Intent(Settings.ACTION_SETTINGS))
-            }
+        val enable = Button(this).apply {
+            text = "Enable Accessibility Service"
+            textSize = 18f
+            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         }
 
         layout.addView(title)
         layout.addView(info)
+        layout.addView(register)
         layout.addView(enable)
-        layout.addView(test)
         setContentView(layout)
     }
 }
