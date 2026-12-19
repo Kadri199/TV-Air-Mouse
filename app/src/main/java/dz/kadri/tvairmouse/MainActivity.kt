@@ -13,6 +13,7 @@ import java.security.SecureRandom
 
 class MainActivity : Activity() {
     private lateinit var updater: AppUpdater
+    private lateinit var serviceStatusView: TextView
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         updater = AppUpdater(this)
@@ -68,6 +69,14 @@ class MainActivity : Activity() {
         layout.addView(title)
         layout.addView(pairing)
         layout.addView(info)
+        serviceStatusView = TextView(this).apply {
+            textSize = 15f
+            setTextColor(0xFFFFD08A.toInt())
+            gravity = Gravity.CENTER
+            setPadding(8, 8, 8, 18)
+        }
+        layout.addView(serviceStatusView)
+        refreshServiceStatus()
         layout.addView(register)
         layout.addView(enable)
         val update = Button(this).apply {
@@ -78,6 +87,17 @@ class MainActivity : Activity() {
         layout.addView(update)
         setContentView(layout)
     }
+    override fun onResume() {
+        super.onResume()
+        if (::serviceStatusView.isInitialized) refreshServiceStatus()
+    }
+
+    private fun refreshServiceStatus() {
+        val status = getSharedPreferences(AirMouseAccessibilityService.PREFS, MODE_PRIVATE)
+            .getString(AirMouseAccessibilityService.KEY_SERVICE_STATUS, "Not enabled yet")
+        serviceStatusView.text = "SERVICE STATUS\n$status"
+    }
+
     override fun onDestroy() { updater.dispose(); super.onDestroy() }
     companion object { const val KEY_PAIR_CODE = "pair_code" }
 }
