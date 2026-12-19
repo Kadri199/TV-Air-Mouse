@@ -9,11 +9,13 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.Gravity
-import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 import android.widget.Toast
 import kotlin.math.max
 import kotlin.math.min
@@ -29,6 +31,8 @@ class AirMouseAccessibilityService : AccessibilityService() {
     private var cursorMode = false
     private var heldDirection = KeyEvent.KEYCODE_UNKNOWN
     private var okToggled = false
+    @Volatile private var serverRunning = false
+    private var serverSocket: ServerSocket? = null
 
     private val moveRunnable = object : Runnable {
         override fun run() {
@@ -57,8 +61,9 @@ class AirMouseAccessibilityService : AccessibilityService() {
         }
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         createCursor()
-        cursorMode = prefs().getBoolean(KEY_CURSOR_ENABLED, false)
+        cursorMode = prefs().getBoolean(KEY_CURSOR_ENABLED, true)
         cursorView?.visibility = if (cursorMode) View.VISIBLE else View.INVISIBLE
+        startRemoteServer()
         Log.i(TAG, "Accessibility service connected")
     }
 
@@ -108,11 +113,10 @@ class AirMouseAccessibilityService : AccessibilityService() {
         // Only the explicitly registered TV remote can control the pointer.
         // USB/Bluetooth keyboards and other input devices pass through to Android TV.
         if (registeredId == NO_REMOTE_REGISTERED || event.deviceId != registeredId) return false
-        if (!cursorMode) return false
-
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (!cursorMode) return false
                 if (event.action == KeyEvent.ACTION_DOWN) {
                     if (event.repeatCount == 0) {
                         heldDirection = event.keyCode
@@ -134,7 +138,9 @@ class AirMouseAccessibilityService : AccessibilityService() {
                     handler.postDelayed(fiveSecondOkRunnable, OK_TOGGLE_HOLD_MS)
                 } else if (event.action == KeyEvent.ACTION_UP) {
                     handler.removeCallbacks(fiveSecondOkRunnable)
-                    if (!okToggled) performPointerTap()
+                    if (!okToggled) {
+                        if (cursorMode) performPointerTap() else performFocusedClick()
+                    }
                 }
                 return true
             }
@@ -158,6 +164,80 @@ class AirMouseAccessibilityService : AccessibilityService() {
         cursorView?.visibility = if (enabled) View.VISIBLE else View.INVISIBLE
         Toast.makeText(this, if (enabled) "Air Mouse ON" else "Air Mouse OFF", Toast.LENGTH_SHORT).show()
         Log.i(TAG, "$reason: cursorMode=$enabled")
+    }
+
+
+    private fun performFocusedClick() {
+        var node: AccessibilityNodeInfo? = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
+            ?: rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        var attempts = 0
+        while (node != null && attempts++ < 8) {
+            if (node.isClickable && node.isEnabled) {
+                if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+            }
+            node = node.parent
+        }
+        Log.w(TAG, "No accessible focused item to click while mouse is OFF")
+    }
+
+    private fun startRemoteServer() {
+        if (serverRunning) return
+        serverRunning = true
+        thread(name = "TVAirMouseSocket") {
+            try {
+                ServerSocket(PHONE_PORT).use { server ->
+                    serverSocket = server
+                    while (serverRunning) {
+                        val client = server.accept()
+                        thread(name = "TVAirMouseClient") {
+                            client.use { connection ->
+                                try {
+                                    connection.getInputStream().bufferedReader().forEachLine { line ->
+                                        handlePhoneCommand(line.trim())
+                                    }
+                                } catch (e: Exception) {
+                                    Log.w(TAG, "Phone client disconnected", e)
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                if (serverRunning) Log.e(TAG, "Phone receiver failed on port $PHONE_PORT", e)
+            }
+        }
+    }
+
+    private fun handlePhoneCommand(command: String) {
+        val parts = command.split(" ")
+        handler.post {
+            when (parts.firstOrNull()) {
+                "CURSOR_ON" -> setCursorMode(true, "Phone command")
+                "CURSOR_OFF" -> setCursorMode(false, "Phone command")
+                "MOVE" -> if (cursorMode && parts.size >= 3) {
+                    val dx = parts[1].toFloatOrNull() ?: 0f
+                    val dy = parts[2].toFloatOrNull() ?: 0f
+                    val scale = resources.displayMetrics.density * PHONE_MOVE_SCALE
+                    cursorX += dx * scale
+                    cursorY += dy * scale
+                    moveCursor()
+                }
+                "TAP", "OK" -> if (cursorMode) performPointerTap() else performFocusedClick()
+                "DPAD_UP" -> if (cursorMode) moveBy(0f, -PHONE_DPAD_STEP_DP)
+                "DPAD_DOWN" -> if (cursorMode) moveBy(0f, PHONE_DPAD_STEP_DP)
+                "DPAD_LEFT" -> if (cursorMode) moveBy(-PHONE_DPAD_STEP_DP, 0f)
+                "DPAD_RIGHT" -> if (cursorMode) moveBy(PHONE_DPAD_STEP_DP, 0f)
+                "BACK" -> performGlobalAction(GLOBAL_ACTION_BACK)
+                "HOME" -> performGlobalAction(GLOBAL_ACTION_HOME)
+            }
+        }
+    }
+
+    private fun moveBy(dxDp: Float, dyDp: Float) {
+        val scale = resources.displayMetrics.density
+        cursorX += dxDp * scale
+        cursorY += dyDp * scale
+        moveCursor()
     }
 
     private fun moveCursor() {
@@ -194,6 +274,8 @@ class AirMouseAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        serverRunning = false
+        try { serverSocket?.close() } catch (_: Exception) { }
         handler.removeCallbacksAndMessages(null)
         try { cursorView?.let { windowManager.removeView(it) } } catch (_: Exception) { }
         cursorView = null
@@ -208,6 +290,9 @@ class AirMouseAccessibilityService : AccessibilityService() {
         const val NO_REMOTE_REGISTERED = -3
 
         private const val TAG = "TVAirMouse"
+        private const val PHONE_PORT = 47621
+        private const val PHONE_MOVE_SCALE = 1.6f
+        private const val PHONE_DPAD_STEP_DP = 18f
         private const val MOVE_STEP_DP = 9f
         private const val MOVE_INTERVAL_MS = 32L
         private const val OK_TOGGLE_HOLD_MS = 5_000L
