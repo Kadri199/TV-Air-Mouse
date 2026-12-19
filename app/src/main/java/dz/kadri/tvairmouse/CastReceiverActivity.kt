@@ -107,6 +107,7 @@ class CastReceiverActivity : Activity() {
                     val data = ByteArray(length)
                     input.readFully(data)
                     when (kind.toChar()) {
+                        'F' -> configureVideo(data)
                         'V' -> renderVideo(data)
                         'A' -> playAudio(data)
                     }
@@ -120,17 +121,33 @@ class CastReceiverActivity : Activity() {
         }
     }
 
+    private fun configureVideo(meta: ByteArray) {
+        try {
+            val input = java.io.DataInputStream(meta.inputStream())
+            val width = input.readInt()
+            val height = input.readInt()
+            val n0 = input.readInt()
+            require(n0 in 0..(meta.size - 16))
+            val csd0 = ByteArray(n0).also { input.readFully(it) }
+            val n1 = input.readInt()
+            require(n1 in 0..(meta.size - 16 - n0))
+            val csd1 = ByteArray(n1).also { input.readFully(it) }
+            val surface = activeSurface ?: return
+            try { decoder?.stop(); decoder?.release() } catch (_: Exception) { }
+            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
+            if (csd0.isNotEmpty()) format.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(csd0))
+            if (csd1.isNotEmpty()) format.setByteBuffer("csd-1", java.nio.ByteBuffer.wrap(csd1))
+            decoder = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC).also {
+                it.configure(format, surface, null, 0)
+                it.start()
+            }
+            showStatus("Video stream connected")
+        } catch (e: Exception) { showStatus("Video decoder setup failed: ${e.message}") }
+    }
+
     private fun renderVideo(bytes: ByteArray) {
         try {
-            var codec = decoder
-            if (codec == null) {
-                val surface = activeSurface ?: return
-                val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, 1280, 720)
-                codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-                codec.configure(format, surface, null, 0)
-                codec.start()
-                decoder = codec
-            }
+            val codec = decoder ?: return
             val index = codec.dequeueInputBuffer(10_000)
             if (index >= 0) {
                 val buffer = codec.getInputBuffer(index) ?: return
