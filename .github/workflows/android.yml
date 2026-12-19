@@ -113,11 +113,11 @@ jobs:
             set -euxo pipefail
             adb wait-for-device
             for attempt in $(seq 1 60); do
-              BOOTED="$(adb shell getprop sys.boot_completed | tr -d '\\r')"
+              BOOTED="$(adb shell getprop sys.boot_completed | tr -d '\r')"
               [ "$BOOTED" = "1" ] && break
               sleep 2
             done
-            test "$(adb shell getprop sys.boot_completed | tr -d '\\r')" = "1"
+            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
             timeout 90s adb install -r -t apks/phone/build/outputs/apk/release/phone-release.apk || {
               adb logcat -d -t 3000
               exit 1
