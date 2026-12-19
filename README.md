@@ -1,30 +1,28 @@
-# TV Air Mouse
+# TV Air Mouse — TV + Phone
 
-A minimal native Android TV starter project using Kotlin and an AccessibilityService.
+This repository is being developed as two separate Android applications:
 
-## Features in this first prototype
-- D-pad moves an on-screen cursor.
-- Held directional keys accelerate movement (subject to the remote's key-repeat behavior).
-- OK/Enter performs an accessibility tap at the cursor.
-- Holding OK performs a long-press gesture.
-- Back, Home, volume and unrelated remote keys are passed through.
+- `:app` — TV receiver / Air Mouse for Android TV.
+- `:phone` — phone controller with touchpad, directional controls and mouse ON/OFF.
 
-## Important limitations
-- Android accessibility gestures are not identical to a hardware mouse. Some apps, protected screens, video players, and DRM interfaces may block or ignore them.
-- A long press is not a guaranteed right-click; the target app decides how it responds.
-- Key filtering and overlay behavior vary by TV manufacturer and Android build. Test on the actual TV.
-- This prototype does not yet include an in-app speed slider, cursor hide/show toggle, or boot auto-start.
+## Device target
+TV: Iris 43Q4030, Android TV 14.
+Phone: Android.
+
+## Required behaviour
+1. Pointer input is restricted to the registered TV remote or the paired phone. External keyboards must continue controlling Android TV normally.
+2. Mouse ON/OFF from the phone; holding the TV remote OK for 5 seconds toggles mouse mode.
+3. Phone screen casting in portrait and landscape.
+4. Camera casting fullscreen in portrait and landscape.
+5. TV-to-phone screen mirroring with touch input relayed back to the TV.
+6. Remote directional hold moves the pointer at constant speed; a short OK press performs one click.
+
+## Current implementation status
+- TV remote registration and input-device filtering: implemented in the TV prototype; requires testing on the actual Iris remote.
+- Constant-speed remote movement: implemented in the TV prototype.
+- Five-second OK toggle and single-click short press: implemented in the TV prototype.
+- Phone app: UI scaffold exists; it currently expects a TV TCP receiver on port 47621, which still needs to be implemented and tested.
+- Screen/camera casting and reverse TV mirroring: not implemented yet. These need a MediaProjection-based streaming pipeline and touch-control bridge; they are not represented as finished features.
 
 ## Build
-1. Install Android Studio (free) with Android SDK Platform 35 and JDK 17.
-2. Open this folder in Android Studio and allow Gradle sync.
-3. Build > Build Bundle(s) / APK(s) > Build APK(s).
-4. Install the generated APK on the Android TV.
-
-## Enable
-1. Launch TV Air Mouse.
-2. Choose "Enable Air Mouse".
-3. Find TV Air Mouse in Accessibility settings and enable it.
-4. Return to the home screen. Use the D-pad to move and OK to tap.
-
-Package: `dz.kadri.tvairmouse`
+GitHub Actions builds both debug APKs. Install the TV APK on the television and the Phone APK on the phone only after the receiver and protocol milestones are complete and tested.
