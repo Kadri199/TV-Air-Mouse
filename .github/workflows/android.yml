@@ -3,6 +3,8 @@ name: Build TV and Phone APKs
 on:
   push:
     branches: [main, feature/phone-screen-audio-camera-cast]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
