@@ -35,7 +35,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val pairing = TextView(this).apply {
-            text = "PHONE PAIRING CODE\\n$code"
+            text = "PHONE PAIRING CODE\n$code"
             textSize = 30f
             setTextColor(0xFF9DBBEA.toInt())
             gravity = Gravity.CENTER
