@@ -40,6 +40,12 @@ android {
         getByName("release") {
             if (permanentSigningReady) {
                 signingConfig = signingConfigs.getByName("permanent")
+                // Use the legacy JAR signature for broad compatibility with MIUI installers.
+                signingConfigs.getByName("permanent").apply {
+                    enableV1Signing = true
+                    enableV2Signing = false
+                    enableV3Signing = false
+                }
             }
             isMinifyEnabled = false
         }
