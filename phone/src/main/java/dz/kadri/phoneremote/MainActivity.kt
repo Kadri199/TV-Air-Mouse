@@ -123,6 +123,7 @@ class MainActivity : Activity() {
                 }
                 paired = Socket(address, 47621).apply { soTimeout = 3500 }
                 val output = PrintWriter(paired!!.getOutputStream(), true)
+                output.println("PAIR $code")
                 val answer = paired!!.getInputStream().bufferedReader().readLine()
                 if (answer != "PAIRED") throw IllegalStateException("Pairing rejected")
                 paired!!.soTimeout = 0
