@@ -74,6 +74,7 @@ jobs:
             app/build/outputs/apk/release/app-release.apk
             phone/build/outputs/apk/release/phone-release.apk
       - name: Publish direct APK downloads
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: tv-air-mouse-latest
