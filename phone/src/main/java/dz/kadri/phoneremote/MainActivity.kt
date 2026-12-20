@@ -22,6 +22,7 @@ class MainActivity : Activity() {
     private var lastX = 0f
     private var lastY = 0f
     private var moved = false
+    @Volatile private var tvHost: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,8 +54,8 @@ class MainActivity : Activity() {
         root.addView(button("PAIR WITH TV") { pairWithTv() })
         status = text("Not connected", 13f)
         root.addView(status)
-
-        val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        root.addView(button("CAST PHONE / CAMERA") {\n            val host = tvHost\n            if (host == null) status.text = "Pair with TV first"\n            else startActivity(android.content.Intent(this, CastActivity::class.java).putExtra(CastActivity.EXTRA_HOST, host))\n        })
+\n        val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
         row.addView(button("◀") { send("DPAD_LEFT") })
         row.addView(button("▲") { send("DPAD_UP") })
         row.addView(button("OK") { send("OK") })
@@ -101,7 +102,7 @@ class MainActivity : Activity() {
         actions2.addView(button("BACK") { send("BACK") })
         actions2.addView(button("HOME") { send("HOME") })
         root.addView(actions2)
-        root.addView(text("Screen and camera casting will be added after remote connection is stable.", 12f))
+        root.addView(text("Cast phone screen or camera to your paired TV.", 12f))
         setContentView(root)
     }
 
