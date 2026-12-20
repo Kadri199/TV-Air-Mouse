@@ -39,6 +39,8 @@ class CastActivity : Activity() {
     private var cameraHandler: Handler? = null
     private var imageReader: ImageReader? = null
     private var display: android.hardware.display.VirtualDisplay? = null
+    private var screenThread: HandlerThread? = null
+    private var screenHandler: Handler? = null
     private var cameraFront = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,12 +107,14 @@ class CastActivity : Activity() {
             val metrics = resources.displayMetrics
             val width = (metrics.widthPixels / 2).coerceAtLeast(320)
             val height = (metrics.heightPixels / 2).coerceAtLeast(320)
+            screenThread = HandlerThread("PhoneScreenCast").also { it.start() }
+            screenHandler = Handler(screenThread!!.looper)
             val reader = ImageReader.newInstance(width, height, android.graphics.PixelFormat.RGBA_8888, 3)
             imageReader = reader
             reader.setOnImageAvailableListener({ source ->
                 val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
                 try { sendFrame(rgbaToJpeg(image)) } finally { image.close() }
-            }, Handler(mainLooper))
+            }, screenHandler)
             display = projection!!.createVirtualDisplay("TVAirMouseCast", width, height, metrics.densityDpi,
                 android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, null)
         } catch (e: Exception) { status.text = "Screen casting failed: ${e.message}"; stopStream() }
@@ -157,7 +161,7 @@ class CastActivity : Activity() {
             manager.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(device: CameraDevice) {
                     camera = device
-                    val request = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                    val request = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                         addTarget(reader.surface)
                         set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO)
                         set(CaptureRequest.JPEG_QUALITY, 65.toByte())
@@ -187,7 +191,7 @@ class CastActivity : Activity() {
     private fun stopStream() {
         active.set(false)
         try { display?.release(); display = null; projection?.stop(); projection = null } catch (_: Exception) {}
-        try { camera?.close(); camera = null; imageReader?.close(); imageReader = null; cameraThread?.quitSafely(); cameraThread = null } catch (_: Exception) {}
+        try { camera?.close(); camera = null; imageReader?.close(); imageReader = null; cameraThread?.quitSafely(); cameraThread = null; screenThread?.quitSafely(); screenThread = null; screenHandler = null } catch (_: Exception) {}
         try { output?.let { synchronized(it) { it.writeInt(0); it.flush() } }; streamSocket?.close() } catch (_: Exception) {}
         output = null; streamSocket = null
     }
