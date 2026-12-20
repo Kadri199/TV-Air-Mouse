@@ -54,8 +54,16 @@ class MainActivity : Activity() {
         root.addView(button("PAIR WITH TV") { pairWithTv() })
         status = text("Not connected", 13f)
         root.addView(status)
-        root.addView(button("CAST PHONE / CAMERA") {\n            val host = tvHost\n            if (host == null) status.text = "Pair with TV first"\n            else startActivity(android.content.Intent(this, CastActivity::class.java).putExtra(CastActivity.EXTRA_HOST, host))\n        })
-\n        val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        root.addView(button("CAST PHONE / CAMERA") {
+            val host = tvHost
+            if (host == null) status.text = "Pair with TV first"
+            else {
+                send("CAST_VIEW")
+                startActivity(android.content.Intent(this, CastActivity::class.java).putExtra(CastActivity.EXTRA_HOST, host))
+            }
+        })
+
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
         row.addView(button("◀") { send("DPAD_LEFT") })
         row.addView(button("▲") { send("DPAD_UP") })
         row.addView(button("OK") { send("OK") })
