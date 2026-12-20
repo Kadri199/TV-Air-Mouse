@@ -91,7 +91,7 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
                         if (front) android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT else android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK
                 }.coerceAtLeast(0)
                 startVideoEncoder(1280, 720)
-                val surface = encoder!!.createInputSurface()
+                val surface = encoder!!.createInputSurface().also { encoderSurface = it }
                 cameraThread = HandlerThread("PhoneCamera").also { it.start() }
                 cameraHandler = Handler(cameraThread!!.looper)
                 running.set(true)
