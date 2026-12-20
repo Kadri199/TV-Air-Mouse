@@ -42,17 +42,21 @@ class MainActivity : Activity() {
         root.addView(text("Connect your phone and TV to the same Wi-Fi", 13f))
         // Keep the updater near the top so it remains visible on short phone screens.
         root.addView(button("UPDATE PHONE APP") { updater.checkForUpdates() })
+        val savedHost = getSharedPreferences("phone_remote", MODE_PRIVATE).getString("paired_tv_host", null)
+        val savedCode = getSharedPreferences("phone_remote", MODE_PRIVATE).getString("paired_tv_code", null)
+        tvHost = savedHost
         pairingCode = EditText(this).apply {
             hint = "6-digit code shown on TV"
             setSingleLine(true); inputType = 2; gravity = Gravity.CENTER; textSize = 24f
             setTextColor(Color.WHITE)
+            if (!savedCode.isNullOrBlank()) setText(savedCode)
             setHintTextColor(0xFF9AA9BE.toInt())
             setBackgroundColor(0xFF24354D.toInt())
             setPadding(16, 0, 16, 0)
         }
         root.addView(pairingCode, LinearLayout.LayoutParams(-1, 54))
         root.addView(button("PAIR WITH TV") { pairWithTv() })
-        status = text("Not connected", 13f)
+        status = text(if (savedHost != null) "Paired with TV" else "Not connected", 13f)
         root.addView(status)
         root.addView(button("CAST PHONE / CAMERA") {
             val host = tvHost
@@ -146,7 +150,13 @@ class MainActivity : Activity() {
                 if (answer != "PAIRED") throw IllegalStateException("Pairing rejected")
                 paired!!.soTimeout = 0
                 val finalSocket = paired!!
+                val hostAddress = address.hostAddress ?: throw IllegalStateException("Cannot read TV address")
+                getSharedPreferences("phone_remote", MODE_PRIVATE).edit()
+                    .putString("paired_tv_host", hostAddress)
+                    .putString("paired_tv_code", code)
+                    .apply()
                 runOnUiThread {
+                    tvHost = hostAddress
                     try { socket?.close() } catch (_: Exception) { }
                     socket = finalSocket
                     writer = output
