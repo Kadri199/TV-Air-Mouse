@@ -28,7 +28,7 @@ class CastViewerActivity : Activity() {
             or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
         image = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setBackgroundColor(0xFF000000.toInt()) }
         label = TextView(this).apply {
-            text = "Waiting for phone stream on port 47623…"
+            text = "Waiting for paired phone stream…"
             textSize = 18f; setTextColor(-1); gravity = Gravity.CENTER
             setBackgroundColor(0x99000000.toInt()); setPadding(24, 18, 24, 18)
         }
