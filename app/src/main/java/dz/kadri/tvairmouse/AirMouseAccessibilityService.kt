@@ -400,6 +400,7 @@ class AirMouseAccessibilityService : AccessibilityService() {
         const val KEY_SERVICE_STATUS = "service_status"
         const val KEY_REMOTE_DEVICE_ID = "remote_device_id"
         const val KEY_CURSOR_ENABLED = "cursor_enabled"
+        const val KEY_CAST_PORT = "cast_port"
         const val REMOTE_DEVICE_LEARNING = -2
         const val NO_REMOTE_REGISTERED = -3
 
