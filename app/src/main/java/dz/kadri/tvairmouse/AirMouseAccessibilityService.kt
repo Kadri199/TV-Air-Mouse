@@ -1,6 +1,7 @@
 package dz.kadri.tvairmouse
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Intent
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
@@ -293,6 +294,8 @@ class AirMouseAccessibilityService : AccessibilityService() {
                 "DPAD_RIGHT" -> if (cursorMode) moveBy(PHONE_DPAD_STEP_DP, 0f)
                 "BACK" -> performGlobalAction(GLOBAL_ACTION_BACK)
                 "HOME" -> performGlobalAction(GLOBAL_ACTION_HOME)
+                "SETTINGS" -> try { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+                "POWER_MENU" -> performGlobalAction(GLOBAL_ACTION_POWER_DIALOG)
             }
         }
     }
