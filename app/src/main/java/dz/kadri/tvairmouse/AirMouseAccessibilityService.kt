@@ -302,8 +302,23 @@ class AirMouseAccessibilityService : AccessibilityService() {
                 "BACK" -> performGlobalAction(GLOBAL_ACTION_BACK)
                 "HOME" -> performGlobalAction(GLOBAL_ACTION_HOME)
                 "CAST_VIEW" -> {
-                    val intent = android.content.Intent(this, CastViewerActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    startActivity(intent)
+                    try {
+                        Log.i(TAG, "CAST_VIEW received; opening TV casting receiver")
+                        prefs().edit().putString(KEY_SERVICE_STATUS, "Opening casting receiver…").apply()
+                        val intent = android.content.Intent(this, CastViewerActivity::class.java).apply {
+                            addFlags(
+                                android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                                android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            )
+                        }
+                        startActivity(intent)
+                    } catch (e: Exception) {
+                        val detail = "CAST_VIEW launch failed: ${e.javaClass.simpleName}: ${e.message ?: "no details"}"
+                        Log.e(TAG, detail, e)
+                        prefs().edit().putString(KEY_SERVICE_STATUS, detail).apply()
+                        Toast.makeText(this, detail, Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }
