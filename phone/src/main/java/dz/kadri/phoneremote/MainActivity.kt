@@ -138,6 +138,10 @@ class MainActivity : Activity() {
                 if (answer != "PAIRED") throw IllegalStateException("TV rejected pairing")
                 castSocket.soTimeout = 0
                 output.println("CAST_VIEW")
+                val receiverReply = input.readLine()
+                if (receiverReply != "CAST_VIEW_OK") {
+                    throw IllegalStateException(receiverReply ?: "TV did not confirm opening its casting receiver")
+                }
                 val readySocket = castSocket
                 runOnUiThread {
                     try { socket?.close() } catch (_: Exception) { }
