@@ -220,6 +220,7 @@ class CastReceiverActivity : Activity() {
     }
 
     private fun releaseCodecs() {
+        pendingVideoMeta = null
         try { decoder?.stop(); decoder?.release() } catch (_: Exception) { }
         decoder = null
         try { audioTrack?.stop(); audioTrack?.release() } catch (_: Exception) { }
