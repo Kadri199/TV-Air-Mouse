@@ -59,7 +59,16 @@ class CastActivity : Activity() {
     private fun connect(mode: String): Boolean {
         return try {
             stopStream()
-            var s: Socket? = null\n            var lastError: Exception? = null\n            repeat(12) {\n                if (s == null) {\n                    try { s = Socket().apply { connect(java.net.InetSocketAddress(host, 47623), 700); tcpNoDelay = true; soTimeout = 0 } }\n                    catch (e: Exception) { lastError = e; Thread.sleep(250) }\n                }\n            }\n            val connected = s ?: throw (lastError ?: IllegalStateException("TV receiver is not ready"))\n            streamSocket = connected
+            var s: Socket? = null
+            var lastError: Exception? = null
+            repeat(12) {
+                if (s == null) {
+                    try { s = Socket().apply { connect(java.net.InetSocketAddress(host, 47623), 700); tcpNoDelay = true; soTimeout = 0 } }
+                    catch (e: Exception) { lastError = e; Thread.sleep(250) }
+                }
+            }
+            val connected = s ?: throw (lastError ?: IllegalStateException("TV receiver is not ready"))
+            streamSocket = connected
             output = DataOutputStream(connected.getOutputStream())
             active.set(true)
             status.text = "Connected — casting $mode"
@@ -77,10 +86,18 @@ class CastActivity : Activity() {
 
     private fun requestScreenCapture() {
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        @Suppress("DEPRECATION")\n        startActivityForResult(manager.createScreenCaptureIntent(), 502)
+        @Suppress("DEPRECATION")
+        startActivityForResult(manager.createScreenCaptureIntent(), 502)
     }
 
-    @Deprecated("Use the platform screen capture permission flow")\n    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {\n        super.onActivityResult(requestCode, resultCode, data)\n        if (requestCode == 502 && resultCode == RESULT_OK && data != null) startScreen(resultCode, data)\n        else if (requestCode == 502) status.text = "Screen capture permission was cancelled"\n    }\n\n    private fun startScreen(resultCode: Int, data: Intent) {
+    @Deprecated("Use the platform screen capture permission flow")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 502 && resultCode == RESULT_OK && data != null) startScreen(resultCode, data)
+        else if (requestCode == 502) status.text = "Screen capture permission was cancelled"
+    }
+
+    private fun startScreen(resultCode: Int, data: Intent) {
         if (!connect("phone screen")) return
         try {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
