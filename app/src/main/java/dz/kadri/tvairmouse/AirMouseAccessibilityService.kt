@@ -292,7 +292,7 @@ class AirMouseAccessibilityService : AccessibilityService() {
                 "DPAD_LEFT" -> if (cursorMode) moveBy(-PHONE_DPAD_STEP_DP, 0f)
                 "DPAD_RIGHT" -> if (cursorMode) moveBy(PHONE_DPAD_STEP_DP, 0f)
                 "BACK" -> performGlobalAction(GLOBAL_ACTION_BACK)
-                "HOME" -> performGlobalAction(GLOBAL_ACTION_HOME)
+                "HOME" -> performGlobalAction(GLOBAL_ACTION_HOME)\n                "CAST_VIEW" -> {\n                    val intent = android.content.Intent(this, CastViewerActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)\n                    startActivity(intent)\n                }
             }
         }
     }
