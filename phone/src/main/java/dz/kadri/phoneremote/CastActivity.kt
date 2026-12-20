@@ -85,11 +85,10 @@ class CastActivity : Activity() {
 
     private fun discoverCastPort(): Int {
         DatagramSocket().use { udp ->
-            udp.broadcast = true
-            udp.soTimeout = 1200
+            udp.soTimeout = 700
             repeat(8) {
                 val request = "CAST_DISCOVER $pairCode".toByteArray()
-                udp.send(java.net.DatagramPacket(request, request.size, java.net.InetAddress.getByName("255.255.255.255"), 47622))
+                udp.send(java.net.DatagramPacket(request, request.size, java.net.InetAddress.getByName(host), 47622))
                 try {
                     val buffer = ByteArray(128)
                     val response = java.net.DatagramPacket(buffer, buffer.size)
