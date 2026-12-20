@@ -268,11 +268,9 @@ class AirMouseAccessibilityService : AccessibilityService() {
                 val supplied = reader.readLine()
                 val expected = prefs().getString(MainActivity.KEY_PAIR_CODE, "") ?: ""
                 if (expected.isBlank() || supplied != "PAIR $expected") {
-                    output.write("REJECTED
-"); output.flush(); return
+                    output.write("REJECTED\n"); output.flush(); return
                 }
-                output.write("PAIRED
-"); output.flush()
+                output.write("PAIRED\n"); output.flush()
                 connection.soTimeout = 0
                 while (true) {
                     val line = reader.readLine() ?: break
