@@ -1,6 +1,7 @@
 package dz.kadri.phoneremote
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -23,6 +24,21 @@ class AppUpdater(private val activity: Activity) {
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) != downloadId) return
+            val query = DownloadManager.Query().setFilterById(downloadId)
+            val cursor = downloads.query(query)
+            val result = try {
+                if (cursor != null && cursor.moveToFirst())
+                    cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                else DownloadManager.STATUS_FAILED
+            } catch (_: Exception) {
+                DownloadManager.STATUS_FAILED
+            } finally {
+                cursor?.close()
+            }
+            if (result != DownloadManager.STATUS_SUCCESSFUL) {
+                Toast.makeText(activity, "APK download failed. Please try again.", Toast.LENGTH_LONG).show()
+                return
+            }
             val uri = downloads.getUriForDownloadedFile(downloadId)
             if (uri == null) {
                 Toast.makeText(activity, "Download failed. Please try again.", Toast.LENGTH_LONG).show()
@@ -34,9 +50,9 @@ class AppUpdater(private val activity: Activity) {
                     Uri.parse("package:" + activity.packageName)))
                 return
             }
-            val install = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            val install = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                setData(uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             try { activity.startActivity(install) }
             catch (_: Exception) {
@@ -56,8 +72,8 @@ class AppUpdater(private val activity: Activity) {
         else activity.registerReceiver(receiver, filter)
     }
 
-    fun checkForUpdates() {
-        Toast.makeText(activity, "Checking for updates…", Toast.LENGTH_SHORT).show()
+    fun checkForUpdates(silentIfCurrent: Boolean = false) {
+        if (!silentIfCurrent) Toast.makeText(activity, "Checking for updates…", Toast.LENGTH_SHORT).show()
         thread {
             try {
                 val connection = URL("https://api.github.com/repos/Kadri199/TV-Air-Mouse/releases/tags/tv-air-mouse-latest")
@@ -82,7 +98,7 @@ class AppUpdater(private val activity: Activity) {
                 }
                 activity.runOnUiThread {
                     if (remoteCode <= currentCode) {
-                        Toast.makeText(activity, "You already have the latest version.", Toast.LENGTH_LONG).show()
+                        if (!silentIfCurrent) Toast.makeText(activity, "You already have the latest version.", Toast.LENGTH_LONG).show()
                     } else if (apkUrl.isNullOrBlank()) {
                         Toast.makeText(activity, "Update APK not found on GitHub.", Toast.LENGTH_LONG).show()
                     } else if (Build.VERSION.SDK_INT >= 26 && !activity.packageManager.canRequestPackageInstalls()) {
@@ -90,6 +106,11 @@ class AppUpdater(private val activity: Activity) {
                         activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                             Uri.parse("package:" + activity.packageName)))
                     } else {
+                        AlertDialog.Builder(activity)
+                            .setTitle("Update available")
+                            .setMessage("TV Air Mouse version $remoteCode is available. Download and install it now?")
+                            .setNegativeButton("Later", null)
+                            .setPositiveButton("Update") { _, _ ->
                         val request = DownloadManager.Request(Uri.parse(apkUrl))
                             .setTitle("TV Air Mouse update")
                             .setDescription("Downloading version " + remoteCode)
@@ -98,6 +119,8 @@ class AppUpdater(private val activity: Activity) {
                             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "phone-release.apk")
                         downloadId = downloads.enqueue(request)
                         Toast.makeText(activity, "Update downloading. The installer will open when ready.", Toast.LENGTH_LONG).show()
+                            }
+                            .show()
                     }
                 }
             } catch (e: Exception) {
