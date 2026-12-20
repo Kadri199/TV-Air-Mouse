@@ -108,12 +108,11 @@ class MainActivity : Activity() {
         root.addView(text("Cast phone screen or camera to your paired TV.", 12f))
         root.addView(button("CAST PHONE / CAMERA") {
             val host = tvHost
-            if (host == null) status.text = "Pair with TV first"
-            else {
-                send("CAST_VIEW")
-                startActivity(android.content.Intent(this, CastActivity::class.java)
-                    .putExtra(CastActivity.EXTRA_HOST, host)
-                    .putExtra(CastActivity.EXTRA_CODE, pairingCode.text.toString().trim()))
+            val code = pairingCode.text.toString().trim()
+            if (host == null || !code.matches(Regex("\\d{6}"))) {
+                status.text = "Pair with TV first"
+            } else {
+                startCasting(host, code)
             }
         })
         setContentView(root)
@@ -121,6 +120,39 @@ class MainActivity : Activity() {
 
     private fun button(label: String, action: () -> Unit) = Button(this).apply {
         text = label; textSize = 11f; setOnClickListener { action() }
+    }
+
+    private fun startCasting(host: String, code: String) {
+        status.text = "Connecting to TV…"
+        thread(name = "ReconnectForCasting") {
+            var castSocket: Socket? = null
+            try {
+                castSocket = Socket().apply {
+                    connect(java.net.InetSocketAddress(host, 47621), 5000)
+                    soTimeout = 5000
+                }
+                val output = PrintWriter(castSocket.getOutputStream(), true)
+                val input = castSocket.getInputStream().bufferedReader()
+                output.println("PAIR $code")
+                val answer = input.readLine()
+                if (answer != "PAIRED") throw IllegalStateException("TV rejected pairing")
+                castSocket.soTimeout = 0
+                output.println("CAST_VIEW")
+                val readySocket = castSocket
+                runOnUiThread {
+                    try { socket?.close() } catch (_: Exception) { }
+                    socket = readySocket
+                    writer = output
+                    status.text = "Opening TV casting receiver…"
+                    startActivity(android.content.Intent(this, CastActivity::class.java)
+                        .putExtra(CastActivity.EXTRA_HOST, host)
+                        .putExtra(CastActivity.EXTRA_CODE, code))
+                }
+            } catch (e: Exception) {
+                try { castSocket?.close() } catch (_: Exception) { }
+                runOnUiThread { status.text = "Cannot prepare TV for casting: ${e.message}" }
+            }
+        }
     }
 
     private fun pairWithTv() {
