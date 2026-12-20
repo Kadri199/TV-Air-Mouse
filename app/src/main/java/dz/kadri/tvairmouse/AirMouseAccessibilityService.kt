@@ -280,7 +280,7 @@ class AirMouseAccessibilityService : AccessibilityService() {
                     val command = line.trim()
                     if (command == "CAST_VIEW") {
                         val result = openCastViewer()
-                        output.write("$result\\n")
+                        output.write("$result\n")
                         output.flush()
                     } else {
                         handlePhoneCommand(command)
