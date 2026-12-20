@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.util.DisplayMetrics
 import android.view.Surface
+import android.view.OrientationEventListener
 import java.io.BufferedInputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -40,15 +41,23 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
     @Volatile private var cameraIds: List<String> = emptyList()
     @Volatile private var cameraIndex = 0
     private val writeLock = Any()
+    @Volatile private var orientationListener: OrientationEventListener? = null
+    @Volatile private var lastRotation = -1
+    @Volatile private var cameraSensorOrientation = 0
+    @Volatile private var cameraIsFront = false
 
     fun startScreen(host: String, code: String, resultCode: Int, data: Intent) {
         stop()
+        CastForegroundService.start(context, true)
         thread(name = "PhoneCastStart") {
             try {
+                Thread.sleep(350)
                 connect(host, code, "SCREEN")
+                startOrientationUpdates()
                 val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                 val mp = manager.getMediaProjection(resultCode, data)
                 projection = mp
+                cameraSensorOrientation = manager.getCameraCharacteristics(ids[cameraIndex]).get(android.hardware.camera2.CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
                 startVideoEncoder(1280, 720)
                 val surface = encoder!!.createInputSurface().also { encoderSurface = it }
                 virtualDisplay = mp.createVirtualDisplay("TVAirMouseScreen", 1280, 720, 240,
@@ -62,9 +71,12 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
 
     fun startCamera(host: String, code: String, front: Boolean = false) {
         stop()
+        CastForegroundService.start(context, false)
         thread(name = "PhoneCameraStart") {
             try {
+                Thread.sleep(350)
                 connect(host, code, "CAMERA")
+                startOrientationUpdates()
                 val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
                 val ids = manager.cameraIdList.filter { id ->
                     val facing = manager.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.LENS_FACING)
@@ -73,6 +85,7 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
                 }
                 if (ids.isEmpty()) throw IllegalStateException("No camera found")
                 cameraIds = ids
+                cameraIsFront = front
                 cameraIndex = ids.indexOfFirst { id ->
                     manager.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.LENS_FACING) ==
                         if (front) android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT else android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK
@@ -121,6 +134,30 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
             override fun onDisconnected(device: CameraDevice) { device.close(); camera = null }
             override fun onError(device: CameraDevice, error: Int) { device.close(); onStatus("Camera error $error") }
         }, cameraHandler)
+    }
+
+    private fun startOrientationUpdates() {
+        val listener = object : OrientationEventListener(context) {
+            override fun onOrientationChanged(orientation: Int) {
+                if (orientation == ORIENTATION_UNKNOWN) return
+                val deviceRotation = when (orientation) {
+                    in 45..134 -> 90
+                    in 135..224 -> 180
+                    in 225..314 -> 270
+                    else -> 0
+                }
+                val rotation = if (cameraIds.isNotEmpty()) {
+                    if (cameraIsFront) (cameraSensorOrientation + deviceRotation) % 360
+                    else (cameraSensorOrientation - deviceRotation + 360) % 360
+                } else deviceRotation
+                if (rotation != lastRotation) {
+                    lastRotation = rotation
+                    sendPacket('R', byteArrayOf(rotation.toByte()))
+                }
+            }
+        }
+        orientationListener = listener
+        if (listener.canDetectOrientation()) listener.enable()
     }
 
     private fun connect(host: String, code: String, mode: String) {
@@ -222,6 +259,9 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
 
     fun stop() {
         running.set(false)
+        try { orientationListener?.disable() } catch (_: Exception) { }
+        orientationListener = null
+        lastRotation = -1
         closeCamera()
         try { audioRecord?.stop(); audioRecord?.release() } catch (_: Exception) { }
         audioRecord = null
@@ -235,6 +275,7 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
         encoderSurface = null
         try { socket?.close() } catch (_: Exception) { }
         socket = null; output = null
+        CastForegroundService.stop(context)
         try { cameraThread?.quitSafely() } catch (_: Exception) { }
         cameraThread = null; cameraHandler = null
     }
