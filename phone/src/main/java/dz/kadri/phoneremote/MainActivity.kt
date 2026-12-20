@@ -116,7 +116,11 @@ class MainActivity : Activity() {
             }
         })
         setContentView(root)
+        // Quietly check on every launch; the user is asked before downloading an update.
+        updater.checkForUpdates(silentIfCurrent = true)
     }
+
+    override fun onDestroy() { updater.dispose(); super.onDestroy() }
 
     private fun button(label: String, action: () -> Unit) = Button(this).apply {
         text = label; textSize = 11f; setOnClickListener { action() }
