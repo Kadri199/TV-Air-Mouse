@@ -70,7 +70,7 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
                 drainVideo()
             } catch (e: Exception) {
                 Log.e("TVAirMouseCast", "Screen cast startup failed", e)
-                onStatus("Screen cast failed: ${e.javaClass.simpleName}: ${e.message ?: \"no detail\"}")
+                onStatus("Screen cast failed: ${e.javaClass.simpleName}: ${e.message ?: "no detail"}")
                 stop()
             }
         }
@@ -107,7 +107,7 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
                 drainVideo()
             } catch (e: Exception) {
                 Log.e("TVAirMouseCast", "Camera cast startup failed", e)
-                onStatus("Camera cast failed: ${e.javaClass.simpleName}: ${e.message ?: \"no detail\"}")
+                onStatus("Camera cast failed: ${e.javaClass.simpleName}: ${e.message ?: "no detail"}")
                 stop()
             }
         }
