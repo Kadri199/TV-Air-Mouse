@@ -22,7 +22,9 @@ Phone: Android.
 - Constant-speed remote movement: implemented in the TV prototype.
 - Five-second OK toggle and single-click short press: implemented in the TV prototype.
 - Phone app: pairing discovery (UDP 47622), TCP pairing/control (port 47621), touchpad, D-pad, mouse ON/OFF and updater are implemented. The TV receiver starts when the TV Accessibility Service is enabled; this end-to-end flow still needs real-device testing.
-- Phone screen casting: initial MediaProjection capture and JPEG-over-TCP receiver implemented on port 47623; portrait/landscape follows the phone display. Requires real-device validation, especially Android background/projection restrictions.\n- Phone camera casting: initial Camera2 JPEG stream for front/rear camera implemented over the same TCP receiver on port 47623. Requires validation against the phone camera HAL; continuous JPEG output varies by device.\n- Reverse TV mirroring and touch relay: not implemented.
+- Phone screen casting: initial MediaProjection capture and JPEG-over-TCP receiver implemented on a dynamically negotiated TCP port (discovered over the existing UDP 47622 pairing channel); portrait/landscape follows the phone display. Requires real-device validation, especially Android background/projection restrictions.
+- Phone camera casting: initial Camera2 JPEG stream for front/rear camera implemented over the same TCP receiver on port 47623. Requires validation against the phone camera HAL; continuous JPEG output varies by device.
+- Reverse TV mirroring and touch relay: not implemented.
 
 ## APK signing
 Both applications are configured to use one permanent signing key whenever the four GitHub Actions secrets below are present:
