@@ -86,6 +86,8 @@ class MainActivity : Activity() {
         }
         layout.addView(update)
         setContentView(layout)
+        // Quietly check on every launch; the user is asked before downloading an update.
+        updater.checkForUpdates(silentIfCurrent = true)
     }
     override fun onResume() {
         super.onResume()
