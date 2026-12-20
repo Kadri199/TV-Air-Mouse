@@ -64,15 +64,12 @@ class CastActivity : Activity() {
     private fun connect(mode: String): Boolean {
         return try {
             stopStream()
-            var s: Socket? = null
-            var lastError: Exception? = null
-            repeat(12) {
-                if (s == null) {
-                    try { s = Socket().apply { connect(java.net.InetSocketAddress(host, 47623), 700); tcpNoDelay = true; soTimeout = 0 } }
-                    catch (e: Exception) { lastError = e; Thread.sleep(250) }
-                }
+            val port = discoverCastPort()
+            val connected = Socket().apply {
+                connect(java.net.InetSocketAddress(host, port), 4000)
+                tcpNoDelay = true
+                soTimeout = 0
             }
-            val connected = s ?: throw (lastError ?: IllegalStateException("TV receiver is not ready"))
             streamSocket = connected
             output = DataOutputStream(connected.getOutputStream())
             output!!.writeUTF(pairCode)
@@ -80,7 +77,10 @@ class CastActivity : Activity() {
             active.set(true)
             status.text = "Connected — casting $mode"
             true
-        } catch (e: Exception) { status.text = "Cannot connect to TV casting receiver: ${e.message}"; false }
+        } catch (e: Exception) {
+            status.text = "Cannot connect to TV casting receiver: ${e.message}"
+            false
+        }
     }
 
     private fun discoverCastPort(): Int {
