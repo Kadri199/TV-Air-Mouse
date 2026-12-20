@@ -13,7 +13,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import kotlin.concurrent.thread
 
-/** Receives length-prefixed JPEG frames from the paired phone on TCP 47623. */
+/** Receives authenticated length-prefixed JPEG frames on a dynamically assigned TCP port. */
 class CastViewerActivity : Activity() {
     @Volatile private var running = false
     @Volatile private var client: Socket? = null
@@ -45,6 +45,13 @@ class CastViewerActivity : Activity() {
                     peer.tcpNoDelay = true
                     runOnUiThread { label.text = "Connected — receiving stream"; label.visibility = View.VISIBLE }
                     DataInputStream(peer.getInputStream()).use { input ->
+                        val suppliedCode = try { input.readUTF() } catch (_: Exception) { "" }
+                        val expectedCode = getSharedPreferences(AirMouseAccessibilityService.PREFS, MODE_PRIVATE)
+                            .getString(MainActivity.KEY_PAIR_CODE, "") ?: ""
+                        if (suppliedCode != expectedCode || expectedCode.isBlank()) {
+                            peer.close()
+                            return@use
+                        }
                         while (running && !peer.isClosed) {
                             val size = try { input.readInt() } catch (_: Exception) { break }
                             if (size <= 0 || size > 12 * 1024 * 1024) break
