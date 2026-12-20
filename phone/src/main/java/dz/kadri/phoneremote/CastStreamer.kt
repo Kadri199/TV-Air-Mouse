@@ -106,6 +106,12 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
         if (!running.get() || ids.size < 2) { onStatus("Camera switch unavailable"); return }
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         cameraIndex = (cameraIndex + 1) % ids.size
+        val characteristics = manager.getCameraCharacteristics(ids[cameraIndex])
+        cameraSensorOrientation = characteristics.get(android.hardware.camera2.CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+        cameraIsFront = characteristics.get(android.hardware.camera2.CameraCharacteristics.LENS_FACING) ==
+            android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT
+        try { orientationListener?.disable() } catch (_: Exception) { }
+        startOrientationUpdates()
         val surface = encoderSurface ?: return
         closeCamera()
         openCamera(manager, ids[cameraIndex], surface)
