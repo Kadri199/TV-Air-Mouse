@@ -120,7 +120,6 @@ class MainActivity : Activity() {
         updater.checkForUpdates(silentIfCurrent = true)
     }
 
-    override fun onDestroy() { updater.dispose(); super.onDestroy() }
 
     private fun button(label: String, action: () -> Unit) = Button(this).apply {
         text = label; textSize = 11f; setOnClickListener { action() }
@@ -218,6 +217,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        updater.dispose()
         try { writer?.close(); socket?.close() } catch (_: Exception) { }
         super.onDestroy()
     }
