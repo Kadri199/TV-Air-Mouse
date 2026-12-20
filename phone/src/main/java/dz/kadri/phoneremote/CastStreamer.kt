@@ -16,12 +16,14 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.DisplayMetrics
+import android.util.Log
 import android.view.Surface
 import android.view.OrientationEventListener
 import java.io.BufferedInputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.net.Socket
+import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
@@ -48,15 +50,17 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
 
     fun startScreen(host: String, code: String, resultCode: Int, data: Intent) {
         stop()
-        CastForegroundService.start(context, true)
         thread(name = "PhoneCastStart") {
             try {
+                val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                val mp = manager.getMediaProjection(resultCode, data)
+                    ?: throw IllegalStateException("Android did not grant screen capture")
+                projection = mp
+                // Promote only after Android has issued the MediaProjection grant.
+                CastForegroundService.start(context, true)
                 Thread.sleep(350)
                 connect(host, code, "SCREEN")
                 startOrientationUpdates()
-                val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-                val mp = manager.getMediaProjection(resultCode, data)
-                projection = mp
                 startVideoEncoder(1280, 720)
                 val surface = encoder!!.createInputSurface().also { encoderSurface = it }
                 virtualDisplay = mp.createVirtualDisplay("TVAirMouseScreen", 1280, 720, 240,
@@ -64,15 +68,19 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
                 running.set(true)
                 startPlaybackAudio(mp)
                 drainVideo()
-            } catch (e: Exception) { onStatus("Screen cast failed: ${e.message}"); stop() }
+            } catch (e: Exception) {
+                Log.e("TVAirMouseCast", "Screen cast startup failed", e)
+                onStatus("Screen cast failed: ${e.javaClass.simpleName}: ${e.message ?: "no detail"}")
+                stop()
+            }
         }
     }
 
     fun startCamera(host: String, code: String, front: Boolean = false) {
         stop()
-        CastForegroundService.start(context, false)
         thread(name = "PhoneCameraStart") {
             try {
+                CastForegroundService.start(context, false)
                 Thread.sleep(350)
                 connect(host, code, "CAMERA")
                 val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -97,7 +105,11 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
                 running.set(true)
                 openCamera(manager, ids[cameraIndex], surface)
                 drainVideo()
-            } catch (e: Exception) { onStatus("Camera cast failed: ${e.message}"); stop() }
+            } catch (e: Exception) {
+                Log.e("TVAirMouseCast", "Camera cast startup failed", e)
+                onStatus("Camera cast failed: ${e.javaClass.simpleName}: ${e.message ?: "no detail"}")
+                stop()
+            }
         }
     }
 
@@ -167,7 +179,15 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
     }
 
     private fun connect(host: String, code: String, mode: String) {
-        val s = Socket(host, 47623).apply { tcpNoDelay = true; soTimeout = 5000 }
+        val s = Socket()
+        try {
+            s.connect(InetSocketAddress(host, 47623), 5000)
+            s.tcpNoDelay = true
+            s.soTimeout = 5000
+        } catch (e: Exception) {
+            try { s.close() } catch (_: Exception) { }
+            throw IllegalStateException("Cannot reach TV cast receiver at $host:47623 (" + e.javaClass.simpleName + ": " + (e.message ?: "no detail") + ")", e)
+        }
         val out = DataOutputStream(s.getOutputStream())
         out.write("CAST $code $mode\n".toByteArray())
         out.flush()

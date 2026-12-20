@@ -12,6 +12,7 @@ import android.view.Surface
 import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
+import android.util.Log
 import android.widget.FrameLayout
 import android.widget.TextView
 import java.io.BufferedInputStream
@@ -37,6 +38,7 @@ class CastReceiverActivity : Activity() {
     @Volatile private var decoder: MediaCodec? = null
     @Volatile private var audioTrack: AudioTrack? = null
     @Volatile private var activeSurface: Surface? = null
+    @Volatile private var pendingVideoMeta: ByteArray? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,7 +60,10 @@ class CastReceiverActivity : Activity() {
         root.addView(status, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         setContentView(root)
         surfaceView.holder.addCallback(object : android.view.SurfaceHolder.Callback {
-            override fun surfaceCreated(holder: android.view.SurfaceHolder) { activeSurface = holder.surface }
+            override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+                activeSurface = holder.surface
+                pendingVideoMeta?.let { meta -> pendingVideoMeta = null; thread(name = "TVAirMouseConfigureVideo") { configureVideo(meta) } }
+            }
             override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, width: Int, height: Int) { activeSurface = holder.surface }
             override fun surfaceDestroyed(holder: android.view.SurfaceHolder) { activeSurface = null }
         })
@@ -71,8 +76,10 @@ class CastReceiverActivity : Activity() {
             try {
                 ServerSocket(CAST_PORT).use { ss ->
                     server = ss
+                    Log.i(TAG, "Cast receiver listening on port " + CAST_PORT)
                     while (running.get()) {
                         val socket = ss.accept()
+                        Log.i(TAG, "Incoming cast connection from " + socket.inetAddress.hostAddress)
                         client = socket
                         thread(name = "TVAirMouseCastClient") { receive(socket) }
                     }
@@ -93,9 +100,11 @@ class CastReceiverActivity : Activity() {
                 val code = getSharedPreferences(AirMouseAccessibilityService.PREFS, MODE_PRIVATE)
                     .getString(MainActivity.KEY_PAIR_CODE, "") ?: ""
                 if (hello != "CAST $code SCREEN" && hello != "CAST $code CAMERA") {
+                    Log.w(TAG, "Rejected cast handshake: pair code or mode mismatch")
                     s.getOutputStream().write("REJECTED\n".toByteArray())
                     return
                 }
+                Log.i(TAG, "Accepted cast handshake: " + hello.substringAfterLast(' '))
                 s.getOutputStream().write("CAST_READY\n".toByteArray())
                 s.getOutputStream().flush()
                 s.soTimeout = 0
@@ -116,7 +125,8 @@ class CastReceiverActivity : Activity() {
                 }
             }
         } catch (e: Exception) {
-            if (running.get()) showStatus("Phone disconnected")
+            Log.e(TAG, "Cast receive failed", e)
+            if (running.get()) showStatus("Cast receive failed: " + e.javaClass.simpleName + ": " + (e.message ?: "no detail"))
         } finally {
             releaseCodecs()
             client = null
@@ -134,7 +144,12 @@ class CastReceiverActivity : Activity() {
             val n1 = input.readInt()
             require(n1 in 0..(meta.size - 16 - n0))
             val csd1 = ByteArray(n1).also { input.readFully(it) }
-            val surface = activeSurface ?: return
+            val surface = activeSurface
+            if (surface == null) {
+                pendingVideoMeta = meta.copyOf()
+                Log.w(TAG, "Video format arrived before SurfaceView was ready; queued")
+                return
+            }
             try { decoder?.stop(); decoder?.release() } catch (_: Exception) { }
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
             if (csd0.isNotEmpty()) format.setByteBuffer("csd-0", java.nio.ByteBuffer.wrap(csd0))
@@ -144,7 +159,10 @@ class CastReceiverActivity : Activity() {
                 it.start()
             }
             showStatus("Video stream connected")
-        } catch (e: Exception) { showStatus("Video decoder setup failed: ${e.message}") }
+        } catch (e: Exception) {
+            Log.e(TAG, "Video decoder setup failed", e)
+            showStatus("Video decoder setup failed: " + e.javaClass.simpleName + ": " + (e.message ?: "no detail"))
+        }
     }
 
     private fun applyPhoneRotation(rotation: Int) {
@@ -202,6 +220,7 @@ class CastReceiverActivity : Activity() {
     }
 
     private fun releaseCodecs() {
+        pendingVideoMeta = null
         try { decoder?.stop(); decoder?.release() } catch (_: Exception) { }
         decoder = null
         try { audioTrack?.stop(); audioTrack?.release() } catch (_: Exception) { }
@@ -226,6 +245,7 @@ class CastReceiverActivity : Activity() {
     }
 
     companion object {
+        private const val TAG = "TVAirMouseCastReceiver"
         private const val CAST_PORT = 47623
         private const val MAX_PACKET = 2 * 1024 * 1024
     }
