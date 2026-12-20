@@ -8,6 +8,7 @@
         android:allowBackup="false"
         android:label="TV Air Mouse"
         android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name=".CastViewerActivity" android:exported="false" android:screenOrientation="sensor" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
