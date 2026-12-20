@@ -37,7 +37,8 @@ class CastViewerActivity : Activity() {
         running = true
         thread(name = "PhoneCastReceiver") {
             try {
-                server = ServerSocket(47623)
+                server = ServerSocket(0)
+                getSharedPreferences(AirMouseAccessibilityService.PREFS, MODE_PRIVATE).edit().putInt(AirMouseAccessibilityService.KEY_CAST_PORT, server!!.localPort).apply()
                 while (running) {
                     val peer = server!!.accept()
                     client = peer
@@ -68,6 +69,7 @@ class CastViewerActivity : Activity() {
 
     override fun onDestroy() {
         running = false
+        getSharedPreferences(AirMouseAccessibilityService.PREFS, MODE_PRIVATE).edit().putInt(AirMouseAccessibilityService.KEY_CAST_PORT, 0).apply()
         try { client?.close(); server?.close() } catch (_: Exception) {}
         super.onDestroy()
     }
