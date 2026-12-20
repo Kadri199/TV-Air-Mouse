@@ -260,9 +260,11 @@ class AirMouseAccessibilityService : AccessibilityService() {
                 val supplied = reader.readLine()
                 val expected = prefs().getString(MainActivity.KEY_PAIR_CODE, "") ?: ""
                 if (expected.isBlank() || supplied != "PAIR $expected") {
-                    output.write("REJECTED\n"); output.flush(); return
+                    output.write("REJECTED
+"); output.flush(); return
                 }
-                output.write("PAIRED\n"); output.flush()
+                output.write("PAIRED
+"); output.flush()
                 connection.soTimeout = 0
                 while (true) {
                     val line = reader.readLine() ?: break
@@ -292,7 +294,11 @@ class AirMouseAccessibilityService : AccessibilityService() {
                 "DPAD_LEFT" -> if (cursorMode) moveBy(-PHONE_DPAD_STEP_DP, 0f)
                 "DPAD_RIGHT" -> if (cursorMode) moveBy(PHONE_DPAD_STEP_DP, 0f)
                 "BACK" -> performGlobalAction(GLOBAL_ACTION_BACK)
-                "HOME" -> performGlobalAction(GLOBAL_ACTION_HOME)\n                "CAST_VIEW" -> {\n                    val intent = android.content.Intent(this, CastViewerActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)\n                    startActivity(intent)\n                }
+                "HOME" -> performGlobalAction(GLOBAL_ACTION_HOME)
+                "CAST_VIEW" -> {
+                    val intent = android.content.Intent(this, CastViewerActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(intent)
+                }
             }
         }
     }
