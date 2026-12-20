@@ -59,7 +59,9 @@ class MainActivity : Activity() {
             if (host == null) status.text = "Pair with TV first"
             else {
                 send("CAST_VIEW")
-                startActivity(android.content.Intent(this, CastActivity::class.java).putExtra(CastActivity.EXTRA_HOST, host))
+                startActivity(android.content.Intent(this, CastActivity::class.java)
+                    .putExtra(CastActivity.EXTRA_HOST, host)
+                    .putExtra(CastActivity.EXTRA_CODE, pairingCode.text.toString().trim()))
             }
         })
 
@@ -96,7 +98,8 @@ class MainActivity : Activity() {
                 }
             }
         }
-        pad.addView(text("TOUCHPAD\nSlide to move • Tap to click", 15f),
+        pad.addView(text("TOUCHPAD
+Slide to move • Tap to click", 15f),
             FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         root.addView(pad, LinearLayout.LayoutParams(-1, 0, 1f).apply {
             setMargins(0, 14, 0, 10)
