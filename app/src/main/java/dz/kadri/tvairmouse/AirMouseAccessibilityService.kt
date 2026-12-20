@@ -18,6 +18,9 @@ import java.net.ServerSocket
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import kotlin.concurrent.thread
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import android.widget.Toast
 import kotlin.math.max
 import kotlin.math.min
@@ -274,10 +277,47 @@ class AirMouseAccessibilityService : AccessibilityService() {
                 connection.soTimeout = 0
                 while (true) {
                     val line = reader.readLine() ?: break
-                    handlePhoneCommand(line.trim())
+                    val command = line.trim()
+                    if (command == "CAST_VIEW") {
+                        val result = openCastViewer()
+                        output.write("$result\\n")
+                        output.flush()
+                    } else {
+                        handlePhoneCommand(command)
+                    }
                 }
             } catch (e: Exception) { Log.w(TAG, "Pairing/client connection ended", e) }
         }
+    }
+
+    private fun openCastViewer(): String {
+        val result = AtomicReference("CAST_VIEW_FAILED: unknown error")
+        val latch = CountDownLatch(1)
+        handler.post {
+            try {
+                Log.i(TAG, "CAST_VIEW received; opening TV casting receiver")
+                prefs().edit().putString(KEY_SERVICE_STATUS, "Opening casting receiver…").apply()
+                val intent = android.content.Intent(this, CastViewerActivity::class.java).apply {
+                    addFlags(
+                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                        android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+                }
+                startActivity(intent)
+                result.set("CAST_VIEW_OK")
+                prefs().edit().putString(KEY_SERVICE_STATUS, "Casting receiver launch requested").apply()
+            } catch (e: Exception) {
+                val detail = "CAST_VIEW launch failed: ${e.javaClass.simpleName}: ${e.message ?: "no details"}"
+                Log.e(TAG, detail, e)
+                prefs().edit().putString(KEY_SERVICE_STATUS, detail).apply()
+                Toast.makeText(this, detail, Toast.LENGTH_LONG).show()
+                result.set("CAST_VIEW_FAILED: ${e.javaClass.simpleName}: ${e.message ?: "no details"}")
+            } finally {
+                latch.countDown()
+            }
+        }
+        return if (latch.await(5, TimeUnit.SECONDS)) result.get() else "CAST_VIEW_TIMEOUT"
     }
 
     private fun handlePhoneCommand(command: String) {
@@ -301,25 +341,7 @@ class AirMouseAccessibilityService : AccessibilityService() {
                 "DPAD_RIGHT" -> if (cursorMode) moveBy(PHONE_DPAD_STEP_DP, 0f)
                 "BACK" -> performGlobalAction(GLOBAL_ACTION_BACK)
                 "HOME" -> performGlobalAction(GLOBAL_ACTION_HOME)
-                "CAST_VIEW" -> {
-                    try {
-                        Log.i(TAG, "CAST_VIEW received; opening TV casting receiver")
-                        prefs().edit().putString(KEY_SERVICE_STATUS, "Opening casting receiver…").apply()
-                        val intent = android.content.Intent(this, CastViewerActivity::class.java).apply {
-                            addFlags(
-                                android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
-                                android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                                android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
-                            )
-                        }
-                        startActivity(intent)
-                    } catch (e: Exception) {
-                        val detail = "CAST_VIEW launch failed: ${e.javaClass.simpleName}: ${e.message ?: "no details"}"
-                        Log.e(TAG, detail, e)
-                        prefs().edit().putString(KEY_SERVICE_STATUS, detail).apply()
-                        Toast.makeText(this, detail, Toast.LENGTH_LONG).show()
-                    }
-                }
+
             }
         }
     }
