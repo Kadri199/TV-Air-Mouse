@@ -3,6 +3,7 @@ package dz.kadri.phoneremote
 import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
+import android.net.wifi.WifiManager
 import android.view.Gravity
 import android.view.MotionEvent
 import android.widget.*
@@ -12,6 +13,10 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import kotlin.concurrent.thread
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 class MainActivity : Activity() {
     private lateinit var updater: AppUpdater
@@ -164,31 +169,69 @@ class MainActivity : Activity() {
 
     private fun pairWithTv() {
         val code = pairingCode.text.toString().trim()
-        if (!code.matches(Regex("\\d{6}"))) { status.text = "Enter the 6-digit code shown on TV"; return }
-        status.text = "Searching for TV…"
-        thread {
+        if (!code.matches(Regex("\\d{6}"))) {
+            status.text = "Enter the 6-digit code shown on TV"
+            return
+        }
+        status.text = "Searching your Wi-Fi for the TV…"
+        thread(name = "FindTVOnLocalNetwork") {
             var paired: Socket? = null
             try {
-                val address = DatagramSocket().use { udp ->
-                    udp.broadcast = true
-                    udp.soTimeout = 3500
-                    val data = "DISCOVER $code".toByteArray()
-                    udp.send(DatagramPacket(data, data.size, InetAddress.getByName("255.255.255.255"), 47622))
-                    val buffer = ByteArray(128)
-                    val response = DatagramPacket(buffer, buffer.size)
-                    udp.receive(response)
-                    if (!String(response.data, 0, response.length).startsWith("TV_AIR_MOUSE"))
-                        throw IllegalStateException("TV discovery failed")
-                    response.address
+                // UDP broadcast discovery is unreliable on some Android 13 Wi-Fi
+                // networks. Find the TV by probing the local subnet's TCP pairing
+                // port instead; the six-digit code still authenticates the match.
+                val wifi = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
+                val dhcp = wifi.dhcpInfo ?: throw IllegalStateException("Connect your phone to the same Wi-Fi as the TV")
+                val ip = dhcp.ipAddress.toLong() and 0xffffffffL
+                val maskRaw = dhcp.netmask.toLong() and 0xffffffffL
+                val mask = if (maskRaw == 0L) 0xffffff00L else maskRaw
+                if (ip == 0L) throw IllegalStateException("Could not read your Wi-Fi address. Reconnect to Wi-Fi.")
+                val network = ip and mask
+                val broadcast = network or (mask xor 0xffffffffL)
+                val count = (broadcast - network - 1).coerceIn(1L, 1022L).toInt()
+                val latch = CountDownLatch(count)
+                val found = AtomicReference<Socket?>(null)
+                val pool = Executors.newFixedThreadPool(48)
+                try {
+                    for (host in (network + 1)..(broadcast - 1)) {
+                        if (host == ip || found.get() != null) {
+                            latch.countDown()
+                            continue
+                        }
+                        pool.execute {
+                            var candidate: Socket? = null
+                            try {
+                                val address = InetAddress.getByName(
+                                    "${host and 0xff}.${(host shr 8) and 0xff}.${(host shr 16) and 0xff}.${(host shr 24) and 0xff}"
+                                )
+                                candidate = Socket()
+                                candidate.connect(java.net.InetSocketAddress(address, 47621), 650)
+                                candidate.soTimeout = 900
+                                val output = PrintWriter(candidate.getOutputStream(), true)
+                                output.println("PAIR $code")
+                                val answer = candidate.getInputStream().bufferedReader().readLine()
+                                if (answer == "PAIRED" && found.compareAndSet(null, candidate)) {
+                                    candidate.soTimeout = 0
+                                    candidate = null
+                                }
+                            } catch (_: Exception) {
+                            } finally {
+                                try { candidate?.close() } catch (_: Exception) { }
+                                latch.countDown()
+                            }
+                        }
+                    }
+                    latch.await(9, TimeUnit.SECONDS)
+                    paired = found.get()
+                } finally {
+                    pool.shutdownNow()
                 }
-                paired = Socket(address, 47621).apply { soTimeout = 3500 }
-                val output = PrintWriter(paired!!.getOutputStream(), true)
-                output.println("PAIR $code")
-                val answer = paired!!.getInputStream().bufferedReader().readLine()
-                if (answer != "PAIRED") throw IllegalStateException("Pairing rejected")
-                paired!!.soTimeout = 0
-                val finalSocket = paired!!
-                val hostAddress = address.hostAddress ?: throw IllegalStateException("Cannot read TV address")
+                val finalSocket = paired ?: throw IllegalStateException(
+                    "TV not found. Check both devices are on the same Wi-Fi and TV Air Mouse accessibility is active."
+                )
+                val hostAddress = finalSocket.inetAddress.hostAddress
+                    ?: throw IllegalStateException("Cannot read TV address")
+                val output = PrintWriter(finalSocket.getOutputStream(), true)
                 getSharedPreferences("phone_remote", MODE_PRIVATE).edit()
                     .putString("paired_tv_host", hostAddress)
                     .putString("paired_tv_code", code)
@@ -198,7 +241,7 @@ class MainActivity : Activity() {
                     try { socket?.close() } catch (_: Exception) { }
                     socket = finalSocket
                     writer = output
-                    status.text = "Paired with TV"
+                    status.text = "Paired with TV ($hostAddress)"
                 }
             } catch (e: Exception) {
                 try { paired?.close() } catch (_: Exception) { }
