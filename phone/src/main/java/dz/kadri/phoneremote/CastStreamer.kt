@@ -57,7 +57,6 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
                 val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                 val mp = manager.getMediaProjection(resultCode, data)
                 projection = mp
-                cameraSensorOrientation = manager.getCameraCharacteristics(ids[cameraIndex]).get(android.hardware.camera2.CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
                 startVideoEncoder(1280, 720)
                 val surface = encoder!!.createInputSurface().also { encoderSurface = it }
                 virtualDisplay = mp.createVirtualDisplay("TVAirMouseScreen", 1280, 720, 240,
@@ -76,7 +75,6 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
             try {
                 Thread.sleep(350)
                 connect(host, code, "CAMERA")
-                startOrientationUpdates()
                 val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
                 val ids = manager.cameraIdList.filter { id ->
                     val facing = manager.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.LENS_FACING)
@@ -90,6 +88,8 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
                     manager.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.LENS_FACING) ==
                         if (front) android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT else android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK
                 }.coerceAtLeast(0)
+                cameraSensorOrientation = manager.getCameraCharacteristics(ids[cameraIndex]).get(android.hardware.camera2.CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+                startOrientationUpdates()
                 startVideoEncoder(1280, 720)
                 val surface = encoder!!.createInputSurface().also { encoderSurface = it }
                 cameraThread = HandlerThread("PhoneCamera").also { it.start() }
