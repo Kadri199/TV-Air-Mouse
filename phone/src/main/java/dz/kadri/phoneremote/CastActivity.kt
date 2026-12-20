@@ -14,6 +14,7 @@ import android.graphics.ImageFormat
 import android.graphics.Rect
 import android.graphics.YuvImage
 import android.os.Bundle
+import android.util.Log
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Gravity
@@ -78,7 +79,9 @@ class CastActivity : Activity() {
             status.text = "Connected — casting $mode"
             true
         } catch (e: Exception) {
-            status.text = "Cannot connect to TV casting receiver: ${e.message}"
+            val detail = "${e.javaClass.simpleName}: ${e.message ?: "no details"}"
+            Log.e("PhoneCast", "Could not connect to TV receiver at $host", e)
+            status.text = "Cannot connect to TV casting receiver: $detail"
             false
         }
     }
