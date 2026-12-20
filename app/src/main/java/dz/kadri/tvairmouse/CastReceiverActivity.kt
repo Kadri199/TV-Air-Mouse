@@ -30,6 +30,7 @@ import kotlin.concurrent.thread
 class CastReceiverActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var surfaceView: SurfaceView
+    private lateinit var root: FrameLayout
     private val running = AtomicBoolean(false)
     @Volatile private var server: ServerSocket? = null
     @Volatile private var client: Socket? = null
@@ -43,7 +44,7 @@ class CastReceiverActivity : Activity() {
         window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN
             or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
-        val root = FrameLayout(this)
+        root = FrameLayout(this)
         surfaceView = SurfaceView(this)
         root.addView(surfaceView, FrameLayout.LayoutParams(-1, -1))
         status = TextView(this).apply {
@@ -110,6 +111,7 @@ class CastReceiverActivity : Activity() {
                         'F' -> configureVideo(data)
                         'V' -> renderVideo(data)
                         'A' -> playAudio(data)
+                        'R' -> if (data.isNotEmpty()) applyPhoneRotation(data[0].toInt() and 0xff)
                     }
                 }
             }
@@ -143,6 +145,22 @@ class CastReceiverActivity : Activity() {
             }
             showStatus("Video stream connected")
         } catch (e: Exception) { showStatus("Video decoder setup failed: ${e.message}") }
+    }
+
+    private fun applyPhoneRotation(rotation: Int) {
+        val normalized = ((rotation % 360) + 360) % 360
+        runOnUiThread {
+            root.post {
+                if (normalized == 90 || normalized == 270) {
+                    val params = FrameLayout.LayoutParams(root.height, root.width, Gravity.CENTER)
+                    surfaceView.layoutParams = params
+                    surfaceView.rotation = normalized.toFloat()
+                } else {
+                    surfaceView.layoutParams = FrameLayout.LayoutParams(-1, -1)
+                    surfaceView.rotation = normalized.toFloat()
+                }
+            }
+        }
     }
 
     private fun renderVideo(bytes: ByteArray) {
