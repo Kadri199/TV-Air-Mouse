@@ -62,27 +62,37 @@ class CastActivity : Activity() {
 
     private fun button(title: String, action: () -> Unit) = Button(this).apply { text = title; setOnClickListener { action() } }
 
-    private fun connect(mode: String): Boolean {
-        return try {
-            stopStream()
-            val port = discoverCastPort()
-            val connected = Socket().apply {
-                connect(java.net.InetSocketAddress(host, port), 4000)
-                tcpNoDelay = true
-                soTimeout = 0
+    // Network discovery and TCP connection must never run on Android's UI thread.
+    private fun connect(mode: String, onComplete: (Boolean) -> Unit) {
+        stopStream()
+        status.text = "Connecting to TV casting receiver…"
+        thread(name = "PhoneCastConnect") {
+            val success = try {
+                val port = discoverCastPort()
+                val connected = Socket().apply {
+                    connect(java.net.InetSocketAddress(host, port), 4000)
+                    tcpNoDelay = true
+                    soTimeout = 0
+                }
+                val stream = DataOutputStream(connected.getOutputStream())
+                stream.writeUTF(pairCode)
+                stream.flush()
+                streamSocket = connected
+                output = stream
+                active.set(true)
+                true
+            } catch (e: Exception) {
+                val detail = "${e.javaClass.simpleName}: ${e.message ?: "no details"}"
+                Log.e("PhoneCast", "Could not connect to TV receiver at $host", e)
+                runOnUiThread {
+                    status.text = "Cannot connect to TV casting receiver: $detail"
+                }
+                false
             }
-            streamSocket = connected
-            output = DataOutputStream(connected.getOutputStream())
-            output!!.writeUTF(pairCode)
-            output!!.flush()
-            active.set(true)
-            status.text = "Connected — casting $mode"
-            true
-        } catch (e: Exception) {
-            val detail = "${e.javaClass.simpleName}: ${e.message ?: "no details"}"
-            Log.e("PhoneCast", "Could not connect to TV receiver at $host", e)
-            status.text = "Cannot connect to TV casting receiver: $detail"
-            false
+            runOnUiThread {
+                if (success) status.text = "Connected — casting $mode"
+                onComplete(success)
+            }
         }
     }
 
@@ -126,8 +136,9 @@ class CastActivity : Activity() {
     }
 
     private fun startScreen(resultCode: Int, data: Intent) {
-        if (!connect("phone screen")) return
-        try {
+        connect("phone screen") { connected ->
+            if (!connected) return@connect
+            try {
             val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             projection = manager.getMediaProjection(resultCode, data)
             val metrics = resources.displayMetrics
@@ -143,7 +154,8 @@ class CastActivity : Activity() {
             }, screenHandler)
             display = projection!!.createVirtualDisplay("TVAirMouseCast", width, height, metrics.densityDpi,
                 android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, null)
-        } catch (e: Exception) { status.text = "Screen casting failed: ${e.message}"; stopStream() }
+            } catch (e: Exception) { status.text = "Screen casting failed: ${e.message}"; stopStream() }
+        }
     }
 
     private fun rgbaToJpeg(image: Image): ByteArray {
@@ -165,11 +177,12 @@ class CastActivity : Activity() {
         if (checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(android.Manifest.permission.CAMERA), 501); return
         }
-        if (!connect("camera")) return
-        cameraThread = HandlerThread("PhoneCameraCast").also { it.start() }
-        cameraHandler = Handler(cameraThread!!.looper)
-        val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        try {
+        connect("camera") { connected ->
+            if (!connected) return@connect
+            cameraThread = HandlerThread("PhoneCameraCast").also { it.start() }
+            cameraHandler = Handler(cameraThread!!.looper)
+            val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            try {
             val id = manager.cameraIdList.firstOrNull { id ->
                 val facing = manager.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING)
                 facing == if (cameraFront) CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
@@ -205,7 +218,8 @@ class CastActivity : Activity() {
                 override fun onDisconnected(device: CameraDevice) { device.close(); camera = null }
                 override fun onError(device: CameraDevice, error: Int) { device.close(); camera = null; runOnUiThread { status.text = "Camera error: $error" } }
             }, cameraHandler)
-        } catch (e: Exception) { status.text = "Camera failed: ${e.message}"; stopStream() }
+            } catch (e: Exception) { status.text = "Camera failed: ${e.message}"; stopStream() }
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
