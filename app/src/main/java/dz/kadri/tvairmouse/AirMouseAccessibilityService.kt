@@ -153,7 +153,10 @@ class AirMouseAccessibilityService : AccessibilityService() {
             KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A -> {
                 // Never steal OK from Android's own permission, installer, or settings
                 // windows. Those dialogs must receive the physical remote key normally.
-                if (shouldPassOkToSystemWindow()) {
+                if (shouldPassOkToSystemWindow() || !cursorMode) {
+                    // With Air Mouse OFF, let Android TV handle its normal focused OK action.
+                    // Accessibility focus is often absent on launcher/video screens, so
+                    // consuming OK here makes the physical remote appear broken.
                     handler.removeCallbacks(fiveSecondOkRunnable)
                     return false
                 }
@@ -317,7 +320,26 @@ class AirMouseAccessibilityService : AccessibilityService() {
                 latch.countDown()
             }
         }
-        return if (latch.await(5, TimeUnit.SECONDS)) result.get() else "CAST_VIEW_TIMEOUT"
+        if (!latch.await(5, TimeUnit.SECONDS)) return "CAST_VIEW_TIMEOUT"
+        if (!result.get().startsWith("CAST_VIEW_OK")) return result.get()
+
+        // startActivity() only confirms that Android accepted the launch. Wait until
+        // CastViewerActivity has actually bound its TCP ServerSocket and published
+        // the dynamic port before telling the phone that the receiver is ready.
+        val deadline = System.currentTimeMillis() + 6000L
+        while (System.currentTimeMillis() < deadline) {
+            val port = prefs().getInt(KEY_CAST_PORT, 0)
+            if (port in 1..65535) {
+                prefs().edit().putString(KEY_SERVICE_STATUS, "Casting receiver ready on port $port").apply()
+                Log.i(TAG, "Casting receiver ready on TCP port $port")
+                return "CAST_VIEW_OK"
+            }
+            Thread.sleep(100)
+        }
+        val detail = "CAST_VIEW_FAILED: receiver screen opened but TCP listener did not start"
+        Log.e(TAG, detail)
+        prefs().edit().putString(KEY_SERVICE_STATUS, detail).apply()
+        return detail
     }
 
     private fun handlePhoneCommand(command: String) {
