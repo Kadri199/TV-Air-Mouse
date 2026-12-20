@@ -23,6 +23,7 @@ import java.io.BufferedInputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.net.Socket
+import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
@@ -178,7 +179,15 @@ class CastStreamer(private val context: Context, private val onStatus: (String) 
     }
 
     private fun connect(host: String, code: String, mode: String) {
-        val s = Socket(host, 47623).apply { tcpNoDelay = true; soTimeout = 5000 }
+        val s = Socket()
+        try {
+            s.connect(InetSocketAddress(host, 47623), 5000)
+            s.tcpNoDelay = true
+            s.soTimeout = 5000
+        } catch (e: Exception) {
+            try { s.close() } catch (_: Exception) { }
+            throw IllegalStateException("Cannot reach TV cast receiver at $host:47623 (" + e.javaClass.simpleName + ": " + (e.message ?: "no detail") + ")", e)
+        }
         val out = DataOutputStream(s.getOutputStream())
         out.write("CAST $code $mode\n".toByteArray())
         out.flush()
