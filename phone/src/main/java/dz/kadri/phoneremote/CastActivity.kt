@@ -29,6 +29,7 @@ import kotlin.concurrent.thread
 
 class CastActivity : Activity() {
     private lateinit var host: String
+    private lateinit var pairCode: String
     private lateinit var status: TextView
     private var streamSocket: Socket? = null
     private var output: DataOutputStream? = null
@@ -46,6 +47,7 @@ class CastActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         host = intent.getStringExtra(EXTRA_HOST) ?: run { finish(); return }
+        pairCode = intent.getStringExtra(EXTRA_CODE) ?: run { finish(); return }
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(24,32,24,32) }
         status = TextView(this).apply { text = "Choose what to cast to your TV"; textSize = 18f; gravity = Gravity.CENTER }
         root.addView(status)
@@ -72,10 +74,31 @@ class CastActivity : Activity() {
             val connected = s ?: throw (lastError ?: IllegalStateException("TV receiver is not ready"))
             streamSocket = connected
             output = DataOutputStream(connected.getOutputStream())
+            output!!.writeUTF(pairCode)
+            output!!.flush()
             active.set(true)
             status.text = "Connected — casting $mode"
             true
         } catch (e: Exception) { status.text = "Cannot connect to TV casting receiver: ${e.message}"; false }
+    }
+
+    private fun discoverCastPort(): Int {
+        DatagramSocket().use { udp ->
+            udp.broadcast = true
+            udp.soTimeout = 1200
+            repeat(8) {
+                val request = "CAST_DISCOVER $pairCode".toByteArray()
+                udp.send(java.net.DatagramPacket(request, request.size, java.net.InetAddress.getByName("255.255.255.255"), 47622))
+                try {
+                    val buffer = ByteArray(128)
+                    val response = java.net.DatagramPacket(buffer, buffer.size)
+                    udp.receive(response)
+                    val parts = String(response.data, 0, response.length).trim().split(" ")
+                    if (parts.size == 2 && parts[0] == "TV_AIR_MOUSE_CAST") return parts[1].toInt()
+                } catch (_: java.net.SocketTimeoutException) { }
+            }
+        }
+        throw IllegalStateException("TV casting receiver not found. Reopen Cast Phone / Camera.")
     }
 
     private fun sendFrame(bytes: ByteArray) {
@@ -198,5 +221,5 @@ class CastActivity : Activity() {
 
     override fun onDestroy() { stopStream(); super.onDestroy() }
 
-    companion object { const val EXTRA_HOST = "tv_host" }
+    companion object { const val EXTRA_HOST = "tv_host"; const val EXTRA_CODE = "pair_code" }
 }
