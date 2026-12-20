@@ -228,8 +228,16 @@ class AirMouseAccessibilityService : AccessibilityService() {
                         udp.receive(packet)
                         val expected = prefs().getString(MainActivity.KEY_PAIR_CODE, "") ?: ""
                         val request = String(packet.data, 0, packet.length).trim()
-                        if (expected.isNotBlank() && request == "DISCOVER $expected") {
-                            val response = "TV_AIR_MOUSE".toByteArray()
+                        val responseText = when {
+                            expected.isNotBlank() && request == "DISCOVER $expected" -> "TV_AIR_MOUSE"
+                            expected.isNotBlank() && request == "CAST_DISCOVER $expected" -> {
+                                val castPort = prefs().getInt(KEY_CAST_PORT, 0)
+                                if (castPort in 1..65535) "TV_AIR_MOUSE_CAST $castPort" else ""
+                            }
+                            else -> ""
+                        }
+                        if (responseText.isNotEmpty()) {
+                            val response = responseText.toByteArray()
                             udp.send(DatagramPacket(response, response.size, packet.address, packet.port))
                         }
                     }
